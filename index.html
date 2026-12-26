@@ -3,27 +3,37 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#140c14">
-  <meta name="description" content="A little bouquet of roses that blooms just for you.">
-  <title>Flowers that never fade</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="bouquet.js" defer></script>
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="Eight pink roses, a silver ribbon, and a little something for you.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./cinema.css">
+  <title>Flowers for You</title>
 </head>
 <body>
-  <main class="card">
-    <header class="dedication">
-      <p>Real flowers die. These don&rsquo;t.</p>
-      <h1>Flowers that <em>never fade.</em></h1>
-    </header>
-
-    <div class="bouquet">
-      <canvas id="bouquet" role="img" aria-label="A bouquet of pink and red roses with green leaves and a satin bow"></canvas>
+  <main class="experience">
+    <div class="stage" role="img" aria-label="Eight three-dimensional pink roses with green stems and a silver ribbon">
+      <img class="portrait" src="./bouquet.webp" alt="" hidden>
     </div>
 
-    <footer class="signature">
-      <p id="message">A little something for you. <span aria-hidden="true">&#9825;</span></p>
-      <button id="replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Bloom again</button>
-    </footer>
+    <div class="opening" aria-hidden="true">
+      <p id="first">Real flowers die.</p>
+      <p id="second">These don&rsquo;t.</p>
+    </div>
+
+    <header class="dedication" hidden>
+      <h1>Flowers <em>for you.</em></h1>
+      <p>A little something for you.</p>
+    </header>
+
+    <button class="replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Replay</button>
+    <noscript><p class="notice">Enable JavaScript to watch the bouquet bloom.</p></noscript>
   </main>
+  <script type="module">
+    import('./scene.js').then(({ start }) => start()).catch(() => {
+      document.querySelector('.portrait').hidden = false;
+      document.querySelector('.dedication').hidden = false;
+      document.querySelector('.experience').classList.add('is-still');
+    });
+  </script>
 </body>
 </html>
