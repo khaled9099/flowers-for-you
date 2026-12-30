@@ -1,17 +1,21 @@
 import * as T from './vendor/three.module.min.js';
-import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow } from './botany.js?v=4';
+import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow } from './botany.js?v=5';
 import { glyphSurface, makeAtlas } from './letters.js';
 
-const flowers = [
-  [-.04, 2.48, -.19, 1.06, .970, -.86, .05],
-  [-.88, 1.84, -.50, .78, .980, -.43, -.28],
-  [.91, 1.84, -.52, .78, .976, -.45, .34],
-  [-1.54, 1.19, -.30, .76, .952, -.13, -.58],
-  [1.56, 1.22, -.30, .78, .985, -.19, .57],
-  [-1.17, 1.24, .45, .93, .966, -.37, -.28],
-  [1.16, 1.24, .48, .93, .970, -.34, .31],
-  [.02, .97, .79, 1.10, .955, -.25, .05],
-];
+const turn = Math.PI * 2;
+const flowers = [];
+for (let i = 0; i < 3; i++) {
+  const angle = i * turn / 3;
+  flowers.push([Math.sin(angle) * .51, 2.07 + .072 * Math.sin(angle + .5), Math.cos(angle) * .51,
+    .87 + .045 * Math.cos(angle), .968 + .01 * Math.sin(angle)]);
+}
+for (let i = 0; i < 5; i++) {
+  const angle = (i + .20) * turn / 5;
+  const spread = 1.23 + .095 * Math.sin(angle * 3 + .45);
+  const height = 1.17 + .16 * Math.cos(angle * 3 + .65);
+  flowers.push([Math.sin(angle) * spread, height, Math.cos(angle) * spread,
+    .98 + .06 * Math.cos(angle * 2), .964 + .012 * Math.sin(angle * 2 + .3)]);
+}
 const clamp = T.MathUtils.clamp;
 const mix = T.MathUtils.lerp;
 const smooth = (start, end, time) => T.MathUtils.smoothstep(time, start, end);
@@ -77,13 +81,17 @@ export function start() {
   const greens = glyphSurface(foliageGeometry(flowers, random), atlas, gap * .87, random, { climb: true });
   const wrap = glyphSurface(paperWrap(), atlas, gap, random, { mask: false });
   const ribbon = glyphSurface(silverBow(), atlas, gap * .82, random);
-  ribbon.group.position.set(0, -1.36, .28);
+  ribbon.group.position.y = -1.36;
   bouquet.add(greens.group, wrap.group, ribbon.group);
 
-  const roses = flowers.map(([x, y, z, size, hue, tiltX, tiltY], index) => {
+  const normal = new T.Vector3();
+  const forward = new T.Vector3(0, 0, 1);
+  const roses = flowers.map(([x, y, z, size, hue], index) => {
     const bloom = glyphSurface(roseGeometry(hue, random, mobile ? 13 : 18), atlas, gap, random, { rose: true });
     bloom.group.position.set(x, y, z);
-    bloom.group.rotation.set(tiltX, tiltY, (random() - .5) * .60);
+    normal.set(x, index < 3 ? .53 : .71, z).normalize();
+    bloom.group.quaternion.setFromUnitVectors(forward, normal);
+    bloom.group.rotateZ((random() - .5) * .60);
     bouquet.add(bloom.group);
     return { bloom, size, delay: 4.01 + index * .57 };
   });
@@ -91,7 +99,7 @@ export function start() {
 
   let distance = 12, frame = 0, started = performance.now(), elapsed = 0;
   let previous = 0, pitch = 0, yaw = 0, targetPitch = 0, targetYaw = 0;
-  let finger = null, lastX = 0, lastY = 0, contextLost = false;
+  let finger = null, lastX = 0, lastY = 0, contextLost = false, dragScale = .01;
 
   function showEnding(opacity) {
     dedication.hidden = opacity <= .02;
@@ -124,6 +132,11 @@ export function start() {
     const auto = gentle ? 0 : .24 * Math.sin(after * .29) * smooth(0, 4, after);
     const ease = gentle ? 1 : 1 - Math.exp(-12 * delta);
     yaw += (targetYaw - yaw) * ease;
+    if (Math.abs(yaw) >= turn) {
+      const turns = Math.trunc(yaw / turn) * turn;
+      yaw -= turns;
+      targetYaw -= turns;
+    }
     pitch += (targetPitch - pitch) * ease;
     bouquet.rotation.set(pitch, (1 - pullBack) * -.13 + auto + yaw, (1 - pullBack) * .025);
     camera.position.set(mix(.23, 0, pullBack), mix(.86, .44, pullBack), distance * mix(.85, 1, pullBack));
@@ -151,7 +164,8 @@ export function start() {
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
-    distance = Math.max(3.40, 2.57 / camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov / 2)) + .26;
+    distance = Math.max(3.40, 2.65 / camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov / 2)) + .28;
+    dragScale = turn / clamp(width, 295, 740);
     draw(motion.matches ? finish : elapsed, 0);
   }
 
@@ -184,7 +198,7 @@ export function start() {
   });
   surface.addEventListener('pointermove', event => {
     if (finger !== event.pointerId) return;
-    targetYaw = clamp(targetYaw + (event.clientX - lastX) * .005, -.70, .70);
+    targetYaw += (event.clientX - lastX) * dragScale;
     targetPitch = clamp(targetPitch + (event.clientY - lastY) * .003, -.28, .28);
     lastX = event.clientX;
     lastY = event.clientY;

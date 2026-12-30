@@ -90,65 +90,48 @@ export function roseGeometry(hue, random, detail) {
 export function foliageGeometry(flowers, random) {
   const green = surfaces();
   const color = new T.Color();
-  const stem = (i, x, y, z) => new T.CubicBezierCurve3(
-    v((i - 3.5) * .089, -2.95 + (i % 3) * .075, (i % 3 - 1) * .13),
-    v(-.13, -1.25, -.13), v(x * .47, .31, z * .38), v(x, y, z - .22),
-  );
-  const stems = flowers.map(([x, y, z], i) => stem(i, x, y, z));
-  stems.forEach(curve => {
-    green.patch(32, 9, (u, s) => {
+  const stems = flowers.map(([x, y, z], i) => {
+    const angle = i * tau / flowers.length;
+    return new T.CubicBezierCurve3(
+      v(.23 * Math.sin(angle), -2.91 + .09 * Math.cos(angle * 3), .23 * Math.cos(angle)),
+      v(.08 * Math.sin(angle), -1.25, .08 * Math.cos(angle)),
+      v(x * .53, .28, z * .53), v(x * .97, y, z * .97),
+    );
+  });
+  stems.forEach((curve, i) => {
+    green.patch(32, 12, (u, s) => {
       const p = curve.getPoint(u);
       const tangent = curve.getTangent(u);
-      const perpendicular = v(0, 0, 1).cross(tangent).normalize();
-      const radius = (.049 - u * .021) * (1 + .12 * Math.cos(s * Math.PI * 5));
-      p.addScaledVector(perpendicular, Math.cos(s * Math.PI) * radius);
-      p.z += Math.sin(s * Math.PI) * radius;
-      color.setHSL(.426, .62, .36 + .11 * Math.cos(s * Math.PI), T.SRGBColorSpace);
+      const east = v(0, 0, 1).cross(tangent).normalize();
+      const north = tangent.clone().cross(east);
+      const radius = .041 - u * .016;
+      p.addScaledVector(east, Math.cos(s * Math.PI) * radius);
+      p.addScaledVector(north, Math.sin(s * Math.PI) * radius);
+      color.setHSL(.426, .60, .33 + .10 * Math.cos(s * Math.PI + i), T.SRGBColorSpace);
       return [p.x, p.y, p.z, color];
     });
-  });
 
-  // Leaf origins follow the stem fan. Forward-facing blades alternate with deeper leaves.
-  const leaves = [
-    [-.79,.54,.24,-1.21,-.47,.30], [.81,.61,.28,1.18,-.51,.29],
-    [-1.08,.87,.21,-1.18,.08,-.08], [1.01,.89,.18,1.17,.13,-.12],
-    [-.73,.49,.47,-.66,-.86,.31], [.72,.49,.43,.67,-.8,.30],
-    [-.22,.44,.62,-.29,-.97,.30], [.22,.44,.62,.34,-.86,.30],
-    [-1.29,1.23,-.23,-1.09,.19,-.13], [1.29,1.29,-.23,1.04,.27,-.13],
-    [-.93,1.45,-.65,-.99,.68,-.17], [.92,1.49,-.72,1.05,.63,-.17],
-    [-.57,.53,-.4,-1.03,-.22,-.21], [.55,.61,-.43,1.07,-.29,-.19],
-  ];
-  leaves.forEach(([x, y, z, dx, dy, dz], i) => {
-    const length = Math.hypot(dx, dy);
-    const width = length * (.15 + random() * .04);
-    const tip = v(x, y, z);
-    let anchor = null;
-    let nearest = Infinity;
-    for (const curve of stems) {
-      for (let step = 0; step <= 36; step++) {
-        const candidate = curve.getPoint(step / 36);
-        const separation = candidate.distanceToSquared(tip);
-        if (separation < nearest) {
-          anchor = candidate;
-          nearest = separation;
-        }
-      }
+    if (i < 3) return;
+    const tip = curve.getPoint(1);
+    const radial = v(tip.x, 0, tip.z).normalize();
+    for (const side of [-1, 1]) {
+      const anchor = curve.getPoint(side > 0 ? .72 : .80);
+      const bearing = radial.clone().applyAxisAngle(v(0, 1, 0), side * (.49 + random() * .27));
+      const across = v(bearing.z, 0, -bearing.x);
+      const length = .83 + random() * .35;
+      const width = .18 + random() * .07;
+      const droop = .52 + random() * .28;
+      green.patch(19, 14, (u, s) => {
+        const taper = Math.sin(Math.PI * u) ** .82;
+        const tooth = 1 - .07 * (1 + Math.cos(u * tau * 9)) * Math.abs(s) ** 4;
+        const lateral = s * width * taper * tooth;
+        const p = anchor.clone().addScaledVector(bearing, length * u).addScaledVector(across, lateral);
+        p.y += .34 * Math.sin(u * 2.4) - droop * u ** 2 - .17 * taper * Math.abs(s) ** 1.5;
+        const vein = .09 * Math.exp(-s * s * 180) + .03 * Math.max(0, Math.cos(u * 61 - Math.abs(s) * 8)) ** 8;
+        color.setHSL(.43 + .025 * s, .60, .27 + .19 * taper + vein + .07 * s, T.SRGBColorSpace);
+        return [p.x, p.y, p.z, color];
+      });
     }
-    green.patch(4, 7, (u, s) => {
-      const p = anchor.clone().lerp(tip, u);
-      color.setHSL(.42, .58, .39, T.SRGBColorSpace);
-      return [p.x + .022 * Math.cos(s * Math.PI), p.y, p.z + .022 * Math.sin(s * Math.PI), color];
-    });
-    green.patch(20, 12, (u, s) => {
-      const taper = Math.sin(Math.PI * u) ** .86;
-      const tooth = 1 - .08 * (1 + Math.cos(u * tau * 9)) * Math.abs(s) ** 4;
-      const lateral = s * width * taper * tooth;
-      const vein = Math.exp(-s * s * 180) * .083 + Math.max(0, Math.cos(u * 55 - Math.abs(s) * 6)) ** 9 * .033;
-      const light = .27 + .18 * taper + vein + .06 * s + .03 * (i % 3);
-      color.setHSL(.435 + .021 * s, .65, light, T.SRGBColorSpace);
-      return [x + dx * u - dy / length * lateral, y + dy * u + dx / length * lateral,
-        z + dz * u + taper * (.19 - .24 * Math.abs(s) ** 1.4) - .15 * u ** 3, color];
-    });
   });
 
   return green.geometry();
@@ -164,7 +147,7 @@ export function silverBow() {
       white.setHSL(.82, .09, .60 + .17 * Math.cos(a * 1.5 + s) + .16 * s ** 6, T.SRGBColorSpace);
       return [side * (1.16 * Math.sin(a / 2) + s * width * .32 * Math.sin(a)),
         .47 * Math.sin(a / 2) + .20 * Math.sin(a) + s * width * Math.cos(a * .48),
-        -.022 + .22 * Math.sin(a) + s * width * Math.sin(a * .48) + .055 * (1 - s * s), white];
+        .29 + .22 * Math.sin(a) + s * width * Math.sin(a * .48) + .055 * (1 - s * s), white];
     });
 
     cloth.patch(31, 10, (u, s) => {
@@ -173,7 +156,7 @@ export function silverBow() {
       white.setHSL(.81, .09, .65 + .19 * Math.sin(u * 10 + s * .65), T.SRGBColorSpace);
       return [side * (.025 + .81 * offset + .045 * Math.sin(u * 3.8) + s * width * Math.cos(u * 3.1)),
         -.015 - (1.56 + .08 * side) * offset + s * width * .26,
-        .08 + .16 * Math.sin(u * 4.7) + s * width * Math.sin(u * 1.5), white];
+        .37 + .16 * Math.sin(u * 4.7) + s * width * Math.sin(u * 1.5), white];
     });
   }
 
@@ -182,7 +165,13 @@ export function silverBow() {
     const longitude = s * Math.PI;
     white.setHSL(.88, .11, .72 + .17 * Math.cos(s * 5), T.SRGBColorSpace);
     return [.19 * Math.cos(latitude) * Math.sin(longitude), .145 * Math.sin(latitude),
-      .1 + .14 * Math.cos(latitude) * Math.cos(longitude), white];
+      .42 + .14 * Math.cos(latitude) * Math.cos(longitude), white];
+  });
+  cloth.patch(8, 50, (u, s) => {
+    const a = s * Math.PI;
+    const r = .285 + .018 * Math.cos((u - .5) * Math.PI);
+    white.setHSL(.82, .08, .60 + .20 * Math.cos(a - .64), T.SRGBColorSpace);
+    return [r * Math.sin(a), (u - .5) * .19 + .031 * Math.cos(a), r * Math.cos(a), white];
   });
   return cloth.geometry();
 }
@@ -190,19 +179,24 @@ export function silverBow() {
 export function paperWrap() {
   const wrap = surfaces();
   const color = new T.Color();
-  for (const side of [-1, 1]) {
-    wrap.patch(35, 20, (u, s) => {
-      const flare = .18 + 2.03 * u ** 1.15;
-      const bend = Math.cos(s * 2.8) * u * .46;
-      color.setHSL(.88, .1, .39 + .24 * Math.abs(s) ** 3 + .09 * Math.sin(s * 13), T.SRGBColorSpace);
-      return [side * flare * (.6 + s * .39), -1.36 + u * (1.96 + .28 * s),
-        -.03 - bend + .36 * s, color];
+  const panels = 8;
+  for (let i = 0; i < panels; i++) {
+    const section = i * tau / panels;
+    wrap.patch(29, 15, (u, s) => {
+      const angle = section + s * Math.PI / panels;
+      const lip = u ** 7;
+      const flare = .205 + u ** 1.36 * (1.73 + .13 * Math.cos(section * 3));
+      const r = flare + (.038 + .10 * lip) * Math.cos(s * Math.PI);
+      const y = -1.39 + u * 1.79 + lip * (.19 + .18 * Math.cos(s * 2.6) + .12 * Math.sin(section * 3));
+      const fold = .06 * Math.cos(s * 8) + .115 * Math.abs(s) ** 7;
+      color.setHSL(.84, .10, .29 + fold + .11 * lip, T.SRGBColorSpace);
+      return [r * Math.sin(angle), y, r * Math.cos(angle), color];
     });
-    wrap.patch(21, 16, (u, s) => {
-      const flare = .15 + .67 * u ** 1.18;
-      color.setHSL(.85, .10, .28 + .15 * Math.abs(s) ** 3 + .05 * Math.cos(s * 11), T.SRGBColorSpace);
-      return [side * flare * (.64 + .43 * s), -1.36 - (1.47 + s * .12) * u,
-        -.18 - u * .13 + .085 * Math.cos(s * 3), color];
+    wrap.patch(23, 12, (u, s) => {
+      const angle = section + s * Math.PI / panels + u * .17;
+      const r = .206 + .46 * u ** 1.22 + .055 * u * Math.cos(s * Math.PI);
+      color.setHSL(.83, .10, .24 + .15 * Math.abs(s) ** 5 + .08 * Math.cos(s * 8), T.SRGBColorSpace);
+      return [r * Math.sin(angle), -1.36 - u * (1.39 + .11 * Math.cos(section * 2)), r * Math.cos(angle), color];
     });
   }
   return wrap.geometry();
