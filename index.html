@@ -4,9 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
+  <meta name="robots" content="noindex, nofollow, noarchive">
   <meta name="description" content="Pink roses, small white flowers, a silver ribbon, and a little something for you.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./cinema.css?v=3">
+  <link rel="stylesheet" href="./multiverse.css">
   <title>Flowers for You</title>
 </head>
 <body>
@@ -26,10 +28,26 @@
     </header>
 
     <button class="replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Replay</button>
+    <button class="chapter-next" type="button" hidden>But why stop at flowers? <span aria-hidden="true">&#8599;</span></button>
     <noscript><p class="notice">Enable JavaScript to watch the bouquet bloom.</p></noscript>
   </main>
+  <section class="multiverse" aria-label="The multiverse" hidden>
+    <div class="cosmos" aria-hidden="true"></div>
+    <canvas class="film-particles" aria-hidden="true"></canvas>
+    <header class="world-title" hidden>
+      <h2>The Multiverse</h2>
+      <p>Drag to explore</p>
+    </header>
+    <button type="button" class="portal-door" aria-label="Open the central portal" hidden>
+      <span>Open the portal <span aria-hidden="true">&#8599;</span></span>
+    </button>
+    <div class="reveal" aria-live="polite" aria-atomic="true" hidden></div>
+    <button class="experience-replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Replay</button>
+    <audio id="experience-audio" preload="none" hidden></audio>
+  </section>
   <script type="module">
-    import('./scene.js?v=7').then(({ start }) => start()).catch(() => {
+    import('./multiverse.js').then(({ connect }) => connect());
+    import('./scene.js?v=8').then(({ start }) => start()).catch(() => {
       document.querySelector('.stage canvas')?.remove();
       document.querySelector('.portrait').hidden = false;
       document.querySelector('.dedication').hidden = false;

@@ -166,7 +166,7 @@ export function start() {
 
   function tick(now) {
     frame = 0;
-    if (document.hidden || contextLost || motion.matches) return;
+    if (document.hidden || experience.hidden || contextLost || motion.matches) return;
     elapsed = (now - started) / 1000;
     if (!lowPower || now - previous >= 29) {
       draw(elapsed, clamp((now - previous) / 1000, 0, .06));
@@ -203,11 +203,19 @@ export function start() {
   function resume() {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (document.hidden || contextLost || motion.matches) return;
+    if (document.hidden || experience.hidden || contextLost || motion.matches) return;
     previous = performance.now();
     started = previous - elapsed * 1000;
     frame = requestAnimationFrame(tick);
   }
+
+  stage.addEventListener('capture-bouquet', event => {
+    if (contextLost) return;
+    renderer.render(scene, camera);
+    event.detail(surface);
+  });
+  stage.addEventListener('pause-bouquet', () => cancelAnimationFrame(frame));
+  stage.addEventListener('replay-bouquet', restart);
 
   surface.addEventListener('pointerdown', event => {
     if (finger !== null || elapsed < 4 || event.button !== 0) return;
