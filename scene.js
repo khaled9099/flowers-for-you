@@ -1,16 +1,16 @@
 import * as T from './vendor/three.module.min.js';
-import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow } from './botany.js?v=3';
+import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow } from './botany.js?v=4';
 import { glyphSurface, makeAtlas } from './letters.js';
 
 const flowers = [
-  [-.06, 2.60, -.12, .99, .971, -.77, .09],
-  [-.99, 1.91, -.37, .92, .980, -.33, -.31],
-  [1.02, 1.98, -.41, .91, .976, -.34, .34],
-  [-1.60, 1.16, -.06, .83, .952, -.17, -.49],
-  [1.58, 1.17, -.08, .84, .985, -.22, .48],
-  [-.88, 1.03, .55, .94, .966, -.24, -.18],
-  [.88, 1.06, .60, .96, .970, -.19, .21],
-  [.02, 1.66, .82, .78, .955, -.42, .10],
+  [-.04, 2.48, -.19, 1.06, .970, -.86, .05],
+  [-.88, 1.84, -.50, .78, .980, -.43, -.28],
+  [.91, 1.84, -.52, .78, .976, -.45, .34],
+  [-1.54, 1.19, -.30, .76, .952, -.13, -.58],
+  [1.56, 1.22, -.30, .78, .985, -.19, .57],
+  [-1.17, 1.24, .45, .93, .966, -.37, -.28],
+  [1.16, 1.24, .48, .93, .970, -.34, .31],
+  [.02, .97, .79, 1.10, .955, -.25, .05],
 ];
 const clamp = T.MathUtils.clamp;
 const mix = T.MathUtils.lerp;
