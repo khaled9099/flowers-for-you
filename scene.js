@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow } from './botany.js?v=5';
+import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow, whiteSprays } from './botany.js?v=6';
 import { glyphSurface, makeAtlas } from './letters.js';
 
 const turn = Math.PI * 2;
@@ -15,6 +15,13 @@ for (let i = 0; i < 5; i++) {
   const height = 1.17 + .16 * Math.cos(angle * 3 + .65);
   flowers.push([Math.sin(angle) * spread, height, Math.cos(angle) * spread,
     .98 + .06 * Math.cos(angle * 2), .964 + .012 * Math.sin(angle * 2 + .3)]);
+}
+const sprayAngles = [];
+for (let i = 0; i < 5; i++) {
+  const angle = (i + .70) * turn / 5;
+  flowers.push([1.46 * Math.sin(angle), 1.01 + .22 * Math.sin(angle * 2 + .65),
+    1.46 * Math.cos(angle), .52 + .10 * Math.sin(angle + .46), .953 + .014 * Math.cos(angle * 2)]);
+  sprayAngles.push(angle + .13, angle + .49);
 }
 const clamp = T.MathUtils.clamp;
 const mix = T.MathUtils.lerp;
@@ -81,8 +88,9 @@ export function start() {
   const greens = glyphSurface(foliageGeometry(flowers, random), atlas, gap * .87, random, { climb: true });
   const wrap = glyphSurface(paperWrap(), atlas, gap, random, { mask: false });
   const ribbon = glyphSurface(silverBow(), atlas, gap * .82, random);
+  const accents = glyphSurface(whiteSprays(sprayAngles, random), atlas, gap * .53, random);
   ribbon.group.position.y = -1.36;
-  bouquet.add(greens.group, wrap.group, ribbon.group);
+  bouquet.add(greens.group, wrap.group, ribbon.group, accents.group);
 
   const normal = new T.Vector3();
   const forward = new T.Vector3(0, 0, 1);
@@ -93,7 +101,7 @@ export function start() {
     bloom.group.quaternion.setFromUnitVectors(forward, normal);
     bloom.group.rotateZ((random() - .5) * .60);
     bouquet.add(bloom.group);
-    return { bloom, size, delay: 4.01 + index * .57 };
+    return { bloom, size, delay: index < 8 ? 4.01 + index * .57 : 7.6 + (index - 8) * .25 };
   });
   const float = driftingPetals(scene, atlas, random, mobile);
 
@@ -122,6 +130,7 @@ export function start() {
     greens.update(smooth(2.96, 5.20, at), at);
     wrap.update(smooth(7.4, 9.9, at), at);
     ribbon.update(smooth(8.1, 10.15, at), at);
+    accents.update(smooth(7.55, 10.15, at), at);
     for (const { bloom, size, delay } of roses) {
       const birth = smooth(delay, delay + 1.83, at);
       bloom.group.scale.setScalar(size * mix(.72, 1, birth));

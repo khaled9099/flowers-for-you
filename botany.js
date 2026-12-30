@@ -111,7 +111,7 @@ export function foliageGeometry(flowers, random) {
       return [p.x, p.y, p.z, color];
     });
 
-    if (i < 3) return;
+    if (i < 3 || i >= 8) return;
     const tip = curve.getPoint(1);
     const radial = v(tip.x, 0, tip.z).normalize();
     for (const side of [-1, 1]) {
@@ -135,6 +135,66 @@ export function foliageGeometry(flowers, random) {
   });
 
   return green.geometry();
+}
+
+export function whiteSprays(angles, random) {
+  const spray = surfaces();
+  const color = new T.Color();
+  const up = v(0, 1, 0);
+  function twig(from, to, width) {
+    const tangent = to.clone().sub(from).normalize();
+    const right = up.clone().cross(tangent).normalize();
+    const side = tangent.clone().cross(right);
+    spray.patch(5, 6, (u, s) => {
+      const a = s * Math.PI;
+      const p = from.clone().lerp(to, u);
+      p.addScaledVector(right, width * Math.cos(a)).addScaledVector(side, width * Math.sin(a));
+      color.setHSL(.38, .46, .40 + .18 * Math.cos(a), T.SRGBColorSpace);
+      return [p.x, p.y, p.z, color];
+    });
+  }
+
+  angles.forEach((angle, group) => {
+    const outward = v(Math.sin(angle), 0, Math.cos(angle));
+    const tangent = up.clone().cross(outward);
+    const high = group % 2 === 0 ? 1.73 : 1.11;
+    const spread = group % 2 === 0 ? 1.83 : 1.99;
+    const root = outward.clone().multiplyScalar(spread - .38);
+    root.y = high - .43;
+    const fork = root.clone().addScaledVector(outward, .23).addScaledVector(up, .25);
+    twig(root.clone().multiply(v(.64, 1, .64)).addScaledVector(up, -.34), fork, .013);
+
+    for (let i = 0; i < 4; i++) {
+      const center = fork.clone().addScaledVector(tangent, (i - 1.5) * (.145 + random() * .018))
+        .addScaledVector(up, .12 + random() * .25).addScaledVector(outward, random() * .27);
+      twig(fork, center, .009);
+      const face = outward.clone().addScaledVector(tangent, (random() - .5) * 2.05)
+        .addScaledVector(up, .08 + random() * .70).normalize();
+      const right = up.clone().cross(face).normalize();
+      const rise = face.clone().cross(right);
+      const size = .107 + random() * .048;
+      const offset = random() * tau;
+      for (let j = 0; j < 5; j++) {
+        spray.patch(5, 7, (u, s) => {
+          const a = j * tau / 5 + offset + s * .56;
+          const r = size * (.13 + .88 * u) * (1 - .29 * s * s);
+          const p = center.clone().addScaledVector(right, r * Math.cos(a))
+            .addScaledVector(rise, r * Math.sin(a)).addScaledVector(face, size * (.49 * u * u + .14 * s * s));
+          color.setHSL(.115, .15, .75 + .18 * u, T.SRGBColorSpace);
+          return [p.x, p.y, p.z, color];
+        });
+      }
+      spray.patch(4, 12, (u, s) => {
+        const a = s * Math.PI;
+        const r = size * .28 * u;
+        const p = center.clone().addScaledVector(right, r * Math.cos(a))
+          .addScaledVector(rise, r * Math.sin(a)).addScaledVector(face, size * (.30 - .11 * u));
+        color.setHSL(.113, .49, .71 + .15 * (1 - u), T.SRGBColorSpace);
+        return [p.x, p.y, p.z, color];
+      });
+    }
+  });
+  return spray.geometry();
 }
 
 export function silverBow() {
