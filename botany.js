@@ -137,7 +137,7 @@ export function foliageGeometry(flowers, random) {
   return green.geometry();
 }
 
-export function whiteSprays(angles, random) {
+export function whiteSprays(clusters, random) {
   const spray = surfaces();
   const color = new T.Color();
   const up = v(0, 1, 0);
@@ -154,18 +154,17 @@ export function whiteSprays(angles, random) {
     });
   }
 
-  angles.forEach((angle, group) => {
+  clusters.forEach(([angle, high, spread], group) => {
     const outward = v(Math.sin(angle), 0, Math.cos(angle));
     const tangent = up.clone().cross(outward);
-    const high = group % 2 === 0 ? 1.73 : 1.11;
-    const spread = group % 2 === 0 ? 1.83 : 1.99;
     const root = outward.clone().multiplyScalar(spread - .38);
     root.y = high - .43;
     const fork = root.clone().addScaledVector(outward, .23).addScaledVector(up, .25);
     twig(root.clone().multiply(v(.64, 1, .64)).addScaledVector(up, -.34), fork, .013);
 
-    for (let i = 0; i < 4; i++) {
-      const center = fork.clone().addScaledVector(tangent, (i - 1.5) * (.145 + random() * .018))
+    const count = group % 3 === 0 ? 5 : 4;
+    for (let i = 0; i < count; i++) {
+      const center = fork.clone().addScaledVector(tangent, (i - (count - 1) / 2) * (.113 + random() * .039))
         .addScaledVector(up, .12 + random() * .25).addScaledVector(outward, random() * .27);
       twig(fork, center, .009);
       const face = outward.clone().addScaledVector(tangent, (random() - .5) * 2.05)
@@ -180,7 +179,7 @@ export function whiteSprays(angles, random) {
           const r = size * (.13 + .88 * u) * (1 - .29 * s * s);
           const p = center.clone().addScaledVector(right, r * Math.cos(a))
             .addScaledVector(rise, r * Math.sin(a)).addScaledVector(face, size * (.49 * u * u + .14 * s * s));
-          color.setHSL(.115, .15, .75 + .18 * u, T.SRGBColorSpace);
+          color.setHSL(.108, .10, .80 + .15 * u, T.SRGBColorSpace);
           return [p.x, p.y, p.z, color];
         });
       }

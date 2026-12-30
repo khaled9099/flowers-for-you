@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow, whiteSprays } from './botany.js?v=6';
+import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow, whiteSprays } from './botany.js?v=7';
 import { glyphSurface, makeAtlas } from './letters.js';
 
 const turn = Math.PI * 2;
@@ -16,12 +16,21 @@ for (let i = 0; i < 5; i++) {
   flowers.push([Math.sin(angle) * spread, height, Math.cos(angle) * spread,
     .98 + .06 * Math.cos(angle * 2), .964 + .012 * Math.sin(angle * 2 + .3)]);
 }
-const sprayAngles = [];
+const sprays = [];
 for (let i = 0; i < 5; i++) {
   const angle = (i + .70) * turn / 5;
-  flowers.push([1.46 * Math.sin(angle), 1.01 + .22 * Math.sin(angle * 2 + .65),
-    1.46 * Math.cos(angle), .52 + .10 * Math.sin(angle + .46), .953 + .014 * Math.cos(angle * 2)]);
-  sprayAngles.push(angle + .13, angle + .49);
+  flowers.push([1.44 * Math.sin(angle), 1.18 + .17 * Math.sin(angle * 2 + .65),
+    1.44 * Math.cos(angle), .67 + .07 * Math.sin(angle + .46), .953 + .014 * Math.cos(angle * 2)]);
+  const lower = angle - .37;
+  flowers.push([1.40 * Math.sin(lower), .63 + .09 * Math.cos(lower * 2),
+    1.40 * Math.cos(lower), .54 + .053 * Math.sin(lower), .978 + .01 * Math.cos(lower)]);
+  sprays.push([angle + .08, 1.72, 1.75], [angle + .45, 1.29, 1.98],
+    [angle - .20, .69, 1.91], [angle + .24, .91, 1.90]);
+}
+for (let i = 0; i < 3; i++) {
+  const angle = (i + .5) * turn / 3;
+  flowers.push([.74 * Math.sin(angle), 2.01, .74 * Math.cos(angle), .55, .962]);
+  sprays.push([angle + .25, 2.15, 1.03]);
 }
 const clamp = T.MathUtils.clamp;
 const mix = T.MathUtils.lerp;
@@ -88,20 +97,22 @@ export function start() {
   const greens = glyphSurface(foliageGeometry(flowers, random), atlas, gap * .87, random, { climb: true });
   const wrap = glyphSurface(paperWrap(), atlas, gap, random, { mask: false });
   const ribbon = glyphSurface(silverBow(), atlas, gap * .82, random);
-  const accents = glyphSurface(whiteSprays(sprayAngles, random), atlas, gap * .53, random);
+  const accents = glyphSurface(whiteSprays(sprays, random), atlas, gap * .60, random);
   ribbon.group.position.y = -1.36;
   bouquet.add(greens.group, wrap.group, ribbon.group, accents.group);
 
   const normal = new T.Vector3();
   const forward = new T.Vector3(0, 0, 1);
   const roses = flowers.map(([x, y, z, size, hue], index) => {
-    const bloom = glyphSurface(roseGeometry(hue, random, mobile ? 13 : 18), atlas, gap, random, { rose: true });
+    const detail = size < .75 ? 11 : mobile ? 13 : 18;
+    const bloom = glyphSurface(roseGeometry(hue, random, detail), atlas,
+      gap / Math.sqrt(Math.min(1, size)), random, { rose: true });
     bloom.group.position.set(x, y, z);
-    normal.set(x, index < 3 ? .53 : .71, z).normalize();
+    normal.set(x, y > 1.9 ? .69 : y < .8 ? .40 : .71, z).normalize();
     bloom.group.quaternion.setFromUnitVectors(forward, normal);
     bloom.group.rotateZ((random() - .5) * .60);
     bouquet.add(bloom.group);
-    return { bloom, size, delay: index < 8 ? 4.01 + index * .57 : 7.6 + (index - 8) * .25 };
+    return { bloom, size, delay: index < 8 ? 4.01 + index * .57 : 7.35 + (index - 8) * .143 };
   });
   const float = driftingPetals(scene, atlas, random, mobile);
 
