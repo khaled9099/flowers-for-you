@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <defs>
+    <radialGradient id="ground">
+      <stop stop-color="#45142c"/>
+      <stop offset="1" stop-color="#110810"/>
+    </radialGradient>
+    <linearGradient id="petal" x2=".68" y2="1">
+      <stop stop-color="#ffd0e0"/>
+      <stop offset=".43" stop-color="#ec87ad"/>
+      <stop offset="1" stop-color="#a63167"/>
+    </linearGradient>
+    <filter id="halo" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+    <path id="rose" d="M97 160c8-21 4-35-1-47m5 31c10-14 24-19 35-17-4 11-17 19-34 19m-4-8c-11-11-21-12-32-9 7 9 17 13 31 12M96 116C62 113 43 91 47 68c1-8 4-13 8-18 2 10 7 15 16 17-2-17 7-29 20-35 0 7 3 12 9 17 7-8 18-11 25-9-1 10 2 16 7 21 4-3 9-5 15-4 4 29-19 55-51 59ZM55 65c8 17 20 19 34 23 12 4 20 10 23 23M145 70c-6 11-18 15-29 17-8 1-15 3-20 7M75 70c8 13 24 21 43 15m-29-7c-6-8-2-17 6-21 9-4 19 0 22 7 3 7-2 13-9 14-5 1-11-3-10-8 1-4 5-6 9-5"/>
+  </defs>
+  <rect width="192" height="192" rx="36" fill="url(#ground)"/>
+  <use href="#rose" fill="#82284c" stroke="#ed6ab0" stroke-width="8" opacity=".72" filter="url(#halo)"/>
+  <use href="#rose" fill="none" stroke="url(#petal)" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

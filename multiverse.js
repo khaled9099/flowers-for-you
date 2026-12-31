@@ -1,6 +1,7 @@
 import { createFilm, ease } from './cosmos.js?v=orbit';
 import { timeline } from './film-timeline.js?v=readable';
 import { createScore } from './film-audio.js?v=readable';
+import { drawRose } from './afterglow.js';
 
 const smooth = (a, b, x) => {
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -21,12 +22,16 @@ export function connect() {
   const cosmos=film.querySelector('.cosmos');
   const status=film.querySelector('.film-status');
   const reveal=film.querySelector('.reveal');
+  const afterglow=film.querySelector('.afterglow');
+  const afterglowMessage=afterglow.querySelector('p');
+  const afterglowCanvas=afterglow.querySelector('canvas');
   const again=film.querySelector('.experience-replay');
   const audio=film.querySelector('#experience-audio');
   const score=createScore(audio,film.querySelector('.experience-mute'));
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer: coarse)').matches||innerWidth<720;
   let world, active=false, frame=0, message=-1, pauseAt=null, lastFrame=0, slow=0;
+  let nameButton, stopRose;
   let loading;
   const lowMotionShots=[[timeline.takeoff,10.3],[13,15.05],[timeline.approach,22.1],
     [timeline.interaction,25.2],[timeline.contact,26.3],[timeline.impact,28.1],[timeline.aftermath,30.6]];
@@ -41,14 +46,41 @@ export function connect() {
   }
   if (score.enabled) void loadWorld();
 
-  function putMessage(index, force=false) {
-    if(index===message&&!force)return;
+  function hideRose() {
+    stopRose?.();
+    stopRose=undefined;
+    afterglow.hidden=true;
+    afterglowMessage.textContent='';
+    film.classList.remove('has-afterglow');
+    nameButton?.setAttribute('aria-expanded','false');
+  }
+
+  function showRose() {
+    if(!afterglow.hidden){hideRose();return;}
+    afterglow.hidden=false;
+    film.classList.add('has-afterglow');
+    nameButton.setAttribute('aria-expanded','true');
+    stopRose=drawRose(afterglowCanvas,reduced);
+    afterglowMessage.textContent='Even after the universe ends, something beautiful can begin.';
+  }
+
+  function putMessage(index) {
+    if(index===message)return;
     message=index;
     const line=document.createElement('span');
     if(index===2){
       const title=document.createElement('span'),name=document.createElement('span');
       title.className='greeting-line';title.textContent='Happy Birthday,';
-      name.className='greeting-line greeting-name';name.textContent='Ayaa.';
+      name.className='greeting-line greeting-name';
+      nameButton=document.createElement('button');
+      nameButton.type='button';
+      nameButton.className='greeting-trigger';
+      nameButton.textContent='Ayaa.';
+      nameButton.disabled=true;
+      nameButton.setAttribute('aria-controls','afterglow');
+      nameButton.setAttribute('aria-expanded','false');
+      nameButton.addEventListener('click',showRose);
+      name.append(nameButton);
       line.append(title,' ',name);
     }else line.textContent=messages[index];
     reveal.replaceChildren(line);
@@ -59,7 +91,6 @@ export function connect() {
   function resize() {
     if(film.hidden)return;
     world?.size();
-    if(message===2)putMessage(2,true);
   }
 
   function setCaption(index, time, start, end) {
@@ -110,6 +141,7 @@ export function connect() {
     flowers.style.removeProperty('--chapter');
     flowers.hidden=false;flowers.inert=false;
     reveal.hidden=again.hidden=status.hidden=true;
+    hideRose();
     message=-1;slow=0;
     score.reset();
     pauseAt=null;
@@ -166,6 +198,7 @@ export function connect() {
       putMessage(2);
       const settle=smooth(0,gentle?.74:1.74,final);
       reveal.style.opacity=settle;
+      nameButton.disabled=settle<1;
       reveal.style.setProperty('--caption-blur','0px');
     }
   }
@@ -176,7 +209,8 @@ export function connect() {
     render(time,now,sample.energy);
     lastFrame=now;
     if(time>=timeline.finish&&again.hidden){
-      again.hidden=false;again.focus({preventScroll:true});
+      again.hidden=false;
+      if(afterglow.hidden&&document.activeElement!==nameButton)again.focus({preventScroll:true});
     }
     if(time>=timeline.finish){frame=0;return;}
     frame=requestAnimationFrame(tick);

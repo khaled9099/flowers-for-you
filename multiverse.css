@@ -151,3 +151,55 @@
   color: #f1b9cc;
   letter-spacing: -.07em;
 }
+
+.greeting-trigger { all: unset; }
+.greeting-trigger:enabled {
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.greeting-trigger:focus-visible {
+  outline: 1px solid #f1b9cc;
+  outline-offset: .09em;
+  border-radius: .08em;
+}
+
+.afterglow {
+  position: absolute;
+  z-index: 2;
+  top: calc(50% + clamp(43px, 13vh, 142px));
+  left: 50%;
+  width: min(88vw, 31rem);
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+}
+.afterglow canvas {
+  display: block;
+  width: clamp(72px, 17vh, 135px);
+  height: auto;
+  margin: 0 auto -.5rem;
+}
+.afterglow p {
+  margin: 0;
+  color: #f2dce9;
+  font: 400 clamp(.92rem, 2.8vw, 1.14rem)/1.4 Georgia, serif;
+  text-shadow: 0 0 20px #e782aa80;
+  animation: afterglow-in 650ms 750ms both;
+}
+@keyframes afterglow-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (max-height: 500px) {
+  .afterglow canvas { width: clamp(48px, 15vh, 72px); }
+  .has-afterglow .experience-replay {
+    left: auto;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .afterglow p { animation: none; }
+}

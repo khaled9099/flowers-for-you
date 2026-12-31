@@ -5,11 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#000000">
   <meta name="robots" content="noindex, nofollow, noarchive">
-  <meta name="description" content="Pink roses, small white flowers, a silver ribbon, and a little something for you.">
-  <link rel="icon" href="data:,">
+  <meta name="description" content="A rose, a little wonder, and something just for you.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="A Little Something for You">
+  <meta property="og:description" content="A rose, a little wonder, and something just for you.">
+  <meta property="og:url" content="https://khaled9099.github.io/flowers-for-you/">
+  <meta property="og:image" content="https://khaled9099.github.io/flowers-for-you/assets/rose-preview.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="A glowing pink rose against a deep burgundy background.">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="./assets/rose-icon.png" type="image/png" sizes="192x192">
+  <link rel="icon" href="./assets/rose-icon.svg" type="image/svg+xml" sizes="any">
+  <link rel="apple-touch-icon" href="./assets/rose-touch.png" sizes="180x180">
   <link rel="stylesheet" href="./cinema.css?v=3">
-  <link rel="stylesheet" href="./multiverse.css?v=score">
-  <title>Flowers for You</title>
+  <link rel="stylesheet" href="./multiverse.css?v=afterglow">
+  <title>A Little Something for You</title>
 </head>
 <body>
   <main class="experience">
@@ -35,12 +46,16 @@
     <div class="cosmos" aria-hidden="true"></div>
     <p class="film-status" hidden></p>
     <div class="reveal" aria-live="polite" aria-atomic="true" hidden></div>
+    <div class="afterglow" id="afterglow" hidden>
+      <canvas width="360" height="360" aria-hidden="true"></canvas>
+      <p role="status"></p>
+    </div>
     <button class="experience-replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Replay</button>
     <button class="experience-mute" type="button" hidden>Mute</button>
     <audio id="experience-audio" preload="auto" hidden></audio>
   </section>
   <script type="module">
-    import('./multiverse.js?v=readable').then(({ connect }) => connect());
+    import('./multiverse.js?v=afterglow').then(({ connect }) => connect());
     import('./scene.js?v=score').then(({ start }) => start()).catch(() => {
       document.querySelector('.stage canvas')?.remove();
       document.querySelector('.portrait').hidden = false;
