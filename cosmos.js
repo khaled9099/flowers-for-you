@@ -37,11 +37,13 @@ function makeGate() {
       }`,
   }));
   surround.position.z=-.16;root.add(surround);
+  const frame=[];
   function rail(x1,y1,x2,y2,width,depth,z,material,parent=root) {
     const mesh=new T.Mesh(new T.BoxGeometry(Math.hypot(x2-x1,y2-y1),width,depth),material);
     mesh.position.set((x1+x2)/2,(y1+y2)/2,z);
     mesh.rotation.z=Math.atan2(y2-y1,x2-x1);
     parent.add(mesh);
+    if(parent===root)frame.push(mesh);
   }
   outline.slice(1).forEach(([x,y],i)=>{
     const [a,b]=outline[i];
@@ -64,19 +66,41 @@ function makeGate() {
     }
     rail(.27,-.05,2.72,-.05,.43,.18,.27,trim,leaf);
     rail(.29,-.07,2.72,-.07,.043,.032,.37,strip,leaf);
+    const materials=new Map();
+    leaf.traverse(object=>{
+      if(!object.material)return;
+      const original=object.material;
+      if(!materials.has(original))materials.set(original,original.clone());
+      object.material=materials.get(original);
+    });
     leaf.scale.x=side;root.add(leaf);
-    return {leaf,side};
+    return {leaf,side,materials};
   });
   const lamp=new T.DirectionalLight('#a3f9d6',3.1);
   lamp.position.set(-4,7,7);
   root.add(lamp,new T.AmbientLight('#90aeba',1.17));
-  return {root,open(time){
-    const progress=ease(3.10,5.22,time);
-    doors.forEach(({leaf,side})=>{
+  const anchors=outline.map(([x,y])=>v(x,y,.25));
+  return {root,anchors,open(time){
+    const progress=ease(timeline.gateOpen,6.03,time);
+    surround.visible=time>=3.54;
+    frame.forEach((rail,i)=>{
+      const offset=(i%4)*.12+Math.floor(i/4)*.063;
+      const growth=ease(timeline.gateBuild+offset,4.37+offset*.25,time);
+      rail.visible=growth>.01;
+      rail.scale.setScalar(growth);
+    });
+    doors.forEach(({leaf,side,materials})=>{
+      const forming=ease(3.43,4.32,time);
+      leaf.visible=forming>.01;
+      for(const material of materials.values()){
+        material.opacity=forming;
+        material.transparent=forming<.998;
+        material.depthWrite=forming>=.998;
+      }
       leaf.position.x=side*(.028+progress*3.68);
       leaf.position.z=-progress*.12;
     });
-    root.visible=time<5.61;
+    root.visible=true;
   }};
 }
 
@@ -106,6 +130,89 @@ function distantStars(rand,compact) {
         gl_FragColor=vec4(.71,.76,.87,brightness*.65*exp(-dot(p,p)*15.));}
     `,
   }));
+}
+
+function crustPlates(world,scene,compact) {
+  const shards=[];
+  const material=world.body.material.clone();
+  material.uniforms={...world.u,damage:{value:0},press:{value:0}};
+  const fracture=new T.ShaderMaterial({
+    vertexShader:`varying vec3 p,nrm;void main(){p=position;nrm=normalize(normalMatrix*normal);
+      gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`varying vec3 p,nrm;${noise}
+      void main(){
+        float rock=fbm(p*17.);
+        float light=.23+.77*max(0.,dot(normalize(nrm),normalize(vec3(-.31,.58,.67))));
+        float melt=exp(-abs(fbm(p*8.)-.52)*24.)*.68;
+        gl_FragColor=vec4(vec3(.14,.083,.05)*rock*light+vec3(.61,.20,.06)*melt,1.);
+        #include <colorspace_fragment>
+      }`,
+    side:T.DoubleSide,
+  });
+  material.side=T.DoubleSide;
+  const rows=compact?3:4, columns=6;
+  for(let row=0;row<rows;row++)for(let col=0;col<columns;col++){
+    const az=(col+.5)/columns,polar=(row+.5)/rows;
+    const points=[],uvs=[],indices=[];
+    const edges=11, layers=3;
+    function vertex(a,b,r){
+      const phi=a*tau,theta=b*Math.PI;
+      points.push(-r*Math.cos(phi)*Math.sin(theta),r*Math.cos(theta),r*Math.sin(phi)*Math.sin(theta));
+      uvs.push(a,1-b);
+    }
+    function edge(j){
+      const phase=(j%edges)*tau/edges+row*.66+col*.31;
+      const width=.64+.24*Math.sin((j%edges)*11.7+row*4.9+col*3.3);
+      return [Math.cos(phase)*.52*width/columns,Math.sin(phase)*.50*width/rows];
+    }
+    vertex(az,polar,world.radius);
+    for(let l=1;l<=layers;l++)for(let j=0;j<edges;j++){
+      const [a,b]=edge(j);
+      vertex(az+a*l/layers,polar+b*l/layers,world.radius);
+      const t=1+(l-1)*edges+j,s=1+(l-1)*edges+(j+1)%edges;
+      if(l===1)indices.push(0,s,t);
+      else indices.push(t-edges,s,t,t-edges,s-edges,s);
+    }
+    const top=indices.length;
+    const outer=1+(layers-1)*edges, bottom=1+layers*edges;
+    for(let j=0;j<edges;j++){
+      const [a,b]=edge(j);
+      vertex(az+a*.87,polar+b*.87,world.radius-.22-.09*Math.sin(j*2.9+col)**2);
+      const n=(j+1)%edges;
+      indices.push(outer+j,outer+n,bottom+j,outer+n,bottom+n,bottom+j);
+    }
+    vertex(az,polar,world.radius-.37);
+    for(let j=0;j<edges;j++)indices.push(bottom+j,bottom+(j+1)%edges,bottom+edges);
+    const geometry=new T.BufferGeometry();
+    geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
+    geometry.setAttribute('uv',new T.Float32BufferAttribute(uvs,2));
+    geometry.setIndex(indices);
+    geometry.addGroup(0,top,0);geometry.addGroup(top,indices.length-top,1);
+    geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
+    const origin=geometry.boundingBox.getCenter(new T.Vector3());
+    geometry.translate(-origin.x,-origin.y,-origin.z);
+    const mesh=new T.Mesh(geometry,[material,fracture]);
+    mesh.visible=false;
+    scene.add(mesh);
+    shards.push({mesh,origin,direction:origin.clone().normalize(),order:(row*11+col*23)%29/29});
+  }
+  const normal=new T.Vector3(),twist=new T.Quaternion(),spinAxis=v(.28,.65,.53).normalize();
+  return (time,damage,dark)=>{
+    for(const {mesh,origin,direction,order} of shards){
+      normal.copy(direction).applyQuaternion(world.root.quaternion);
+      const exposed=normal.dot(world.u.contact.value);
+      const threshold=.18+(1.-exposed)*.22+order*.11;
+      const breakaway=ease(threshold,threshold+.37,damage);
+      mesh.visible=breakaway>.012&&dark<.94;
+      if(!mesh.visible)continue;
+      mesh.position.copy(origin).applyQuaternion(world.root.quaternion).add(world.root.position)
+        .addScaledVector(normal,breakaway*(1.35+order*4.3)+Math.max(0,time-timeline.aftermath)*(.55+order));
+      twist.setFromAxisAngle(spinAxis,breakaway*(.57+order)+Math.max(0,time-timeline.aftermath)*.65);
+      mesh.quaternion.copy(world.root.quaternion).multiply(twist);
+      mesh.scale.setScalar((.69+breakaway*.31)*(1.-dark*.62));
+    }
+  };
 }
 
 function impactField(rand,compact) {
@@ -147,7 +254,7 @@ function impactField(rand,compact) {
     const size=.11+Math.pow(rand(),2.4)*.69;
     mesh.scale.set(size*(.71+rand()),size,size*(.59+rand()));
     group.add(mesh);
-    shards.push({mesh,origin,direction,speed:1+rand()*2.7,phase:rand()*tau,
+    shards.push({mesh,origin,direction,speed:1+rand()*2.7,phase:rand()*tau,release:.23+rand()*.97,
       shape:mesh.scale.clone()});
   }
   const parameters=[];
@@ -170,8 +277,9 @@ function impactField(rand,compact) {
       attribute vec3 seed;uniform float age,decay;varying float light,heat;
       void main(){
         float life=max(0.,age-seed.z*.39);
-        vec3 p=position*(.14+seed.y*.69+life*(.83+seed.x*5.8));
-        p.x*=.62; p.y*=1.13; p.z*=.94;
+        float wave=step(.53,seed.x);
+        vec3 p=position*(.14+seed.y*.69+life*(.83+seed.x*4.9));
+        p.x*=mix(.68,.27,wave); p.y*=1.13; p.z*=.94;
         float a=decay*1.24;
         p.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xy;
         p*=1.-decay;
@@ -184,7 +292,7 @@ function impactField(rand,compact) {
     fragmentShader:`
       varying float light,heat;void main(){
         vec2 p=gl_PointCoord-.5;float r=dot(p,p);if(r>.25)discard;
-        vec3 color=mix(vec3(.96,.11,.021),vec3(1.5,1.04,.52),heat);
+        vec3 color=mix(vec3(.65,.22,.105),vec3(1.33,1.08,.77),heat);
         gl_FragColor=vec4(color,exp(-r*23.)*light);
       }`,
   }));
@@ -204,7 +312,7 @@ function impactField(rand,compact) {
         float roll=exp(-pow((r-(.49+.14*turbulence))*3.8,2.));
         float fade=smoothstep(0.,.31,age)*(1.-smoothstep(1.4,4.1,age))*(1.-smoothstep(.78,1.,r));
         vec3 color=mix(vec3(.52,.18,.071),vec3(1.,.76,.48),exp(-r*r*7.));
-        gl_FragColor=vec4(color,fade*density*roll*.67);
+        gl_FragColor=vec4(color,fade*density*roll*.26);
       }`,
   }));
   vapor.rotation.set(-.38,.43,-.12);
@@ -218,10 +326,12 @@ function impactField(rand,compact) {
     u.age.value=age;u.decay.value=collapse;
     const a=collapse*1.46;
     const axis=v(0,0,1);
-    for(const {mesh,origin,direction,speed,phase,shape} of shards){
-      mesh.position.copy(origin).addScaledVector(direction,speed*age*1.31).applyAxisAngle(axis,a).multiplyScalar(1.-collapse*.42);
-      mesh.rotation.set(phase+age*.83,phase*.7+age*1.18,age*.74+phase*.32);
-      mesh.scale.copy(shape).multiplyScalar(1.-ease(.02,.86,collapse)*.91);
+    for(const {mesh,origin,direction,speed,phase,shape,release} of shards){
+      const flight=Math.max(0,age-release);
+      mesh.visible=flight>.002;
+      mesh.position.copy(origin).addScaledVector(direction,speed*flight*1.31).applyAxisAngle(axis,a).multiplyScalar(1.-collapse*.42);
+      mesh.rotation.set(phase+flight*.83,phase*.7+flight*1.18,flight*.74+phase*.32);
+      mesh.scale.copy(shape).multiplyScalar(ease(0,.24,flight)*(1.-ease(.02,.86,collapse)*.91));
     }
     rockAge.value=age;
     vapor.visible=farVapor.visible=age<4.1;
@@ -303,6 +413,8 @@ export async function createFilm(host,compact) {
   host.replaceChildren(surface);
   const rand=random(392216);
   const gate=makeGate(), entrance=new T.Scene(); entrance.add(gate.root);
+  const gateway=gate.anchors.map(()=>new T.Vector2());
+  const projection=new T.Vector3();
   const sky=new T.Scene();
   sky.background=new T.Color('#030407');
   const stars=distantStars(rand,compact);
@@ -317,6 +429,7 @@ export async function createFilm(host,compact) {
   ];
   const [blue,emerald]=worlds;
   scene.add(...worlds.map(w=>w.root));
+  const plates=worlds.map(world=>crustPlates(world,scene,compact));
 
 
   const impact=impactField(rand,compact);
@@ -345,10 +458,11 @@ export async function createFilm(host,compact) {
     [14,-.8,1.85,11.9,.6,.08,-13.2,47],
     [17,2.4,2.45,12.1,.65,.42,-13,47],
     [timeline.approach,.9,2.18,10.9,0,.10,-12,48],
-    [timeline.contact,.28,1.49,2.67,0,.0,-12,44],
-    [25,-1.15,1.68,3.6,0,.0,-12,46],
-    [26,-1.4,.49,15.6,0,.15,-15,48],
-    [29,1.1,2.6,11.7,0,.18,-15,50],
+    [timeline.interaction,.45,1.67,4.85,0,.0,-12,44],
+    [timeline.contact,.25,1.46,2.82,0,.0,-12,44],
+    [timeline.impact,.19,1.41,2.75,0,.0,-12,44],
+    [timeline.aftermath,-1.37,2.13,11.8,0,.13,-12,47],
+    [timeline.collapse,1.02,2.76,13.3,0,.16,-13,48],
     [34,.1,.9,4.1,0,.11,-15,50],
   ];
   function size(){
@@ -374,7 +488,7 @@ export async function createFilm(host,compact) {
     const f=a===b?1:ease(a[0],b[0],t);
     const at=i=>lerp(a[i],b[i],f);
     const reach=mobileAspect?.64:1;
-    const shake=motion&&t>=timeline.contact?Math.exp(-(t-timeline.contact)*2.8)*.22:0;
+    const shake=motion&&t>=timeline.impact?Math.exp(-(t-timeline.impact)*2.9)*.20:0;
     camera.position.set(at(1)*reach+pan.x*.77+shake*Math.sin(t*44.),
       at(2)+pan.y*.58+shake*Math.cos(t*57.),at(3)+(mobileAspect?8.4:0));
     look.set(at(4)*reach+pan.x*.72,at(5)+pan.y*.44,at(6));
@@ -388,24 +502,34 @@ export async function createFilm(host,compact) {
   function draw(t,motion=true){
     pan.lerp(aim,motion?.075:.18);
     let gateBlend=0;
-    if(t<7.65){
-      const glide=ease(3.12,7.46,t);
+    if(t<timeline.takeoff){
+      const glide=ease(3.15,timeline.gateCross,t);
       const approach=glide*(.54+.46*glide);
-      gate.open(Math.min(5.59,2.85+(t-2.85)*.76));
+      gate.open(t);
       gateCamera.position.set(lerp(mobileAspect?-.52:-1.02,0,approach),.16,
         lerp(mobileAspect?20:15.7,2.12,approach));
       gateCamera.lookAt(0,0,-2);
+      gateCamera.updateMatrixWorld();
+      gate.root.updateMatrixWorld();
+      gate.anchors.forEach((anchor,i)=>{
+        projection.copy(anchor).applyMatrix4(gate.root.matrixWorld).project(gateCamera);
+        gateway[i].set(projection.x,projection.y);
+      });
       compositor.capture(entrance,gateCamera);
-      gateBlend=1-ease(7.09,7.65,t);
+      gateBlend=1-ease(timeline.gateCross-.16,timeline.takeoff,t);
     }
     const collapse=ease(timeline.collapse,timeline.dark,t);
-    const approach=ease(timeline.approach,timeline.contact,t);
-    const destruction=ease(timeline.contact+.19,26.9,t);
+    const approach=.64*ease(timeline.approach,timeline.interaction,t)+.36*ease(timeline.interaction,timeline.contact,t);
+    const compression=ease(timeline.contact,timeline.impact,t);
+    const destruction=.075*compression+.925*ease(timeline.impact,timeline.aftermath+.31,t);
+    const stress=ease(timeline.interaction-.18,timeline.contact+.2,t);
+    const impactAge=.27*compression+2.32*ease(timeline.impact,timeline.aftermath,t)
+      +Math.max(0,t-timeline.aftermath)*.55;
     cameraFor(t,motion);
     const reach=mobileAspect?.55:1;
     if(mobileAspect)axis.set(.65,-.72,.26).normalize();
     else axis.set(.87,-.47,.20).normalize();
-    const recoil=ease(timeline.contact,25.3,t)*.3;
+    const recoil=ease(timeline.impact,timeline.aftermath,t)*.51-compression*.10;
     blue.root.position.set(-6.7*reach,2.5,-10.4).lerp(other.copy(collisionPoint).addScaledVector(axis,-blue.radius-recoil+.055),approach);
     emerald.root.position.set(7.9*reach,-2.1,-17.2).lerp(other.copy(collisionPoint).addScaledVector(axis,emerald.radius+recoil-.055),approach);
     for(const [i,w] of worlds.entries()){
@@ -415,14 +539,18 @@ export async function createFilm(host,compact) {
     blue.u.contact.value.copy(axis);emerald.u.contact.value.copy(axis).negate();
     emerald.u.spin.value+=.235;
     blue.u.damage.value=destruction;emerald.u.damage.value=destruction;
-    blue.u.heat.value=emerald.u.heat.value=ease(20.5,timeline.contact+.38,t)*(1-ease(25,27,t));
+    blue.u.heat.value=emerald.u.heat.value=(stress*.44+ease(timeline.impact,timeline.impact+.73,t)*.56)*
+      (1-ease(timeline.aftermath-.15,timeline.aftermath+1.1,t));
+    blue.u.press.value=emerald.u.press.value=stress*(.68+compression*.32)*(1-ease(timeline.impact,timeline.aftermath,t));
     blue.root.visible=emerald.root.visible=destruction<.985;
     impact.group.quaternion.setFromUnitVectors(v(1,0,0),axis);
-    impact.update(t-timeline.contact,collapse);
+    impact.update(t<timeline.contact?-1:impactAge,collapse);
+    plates.forEach(update=>update(t,destruction,collapse));
     seam.quaternion.copy(camera.quaternion);
-    flarePower.value=ease(21.75,23.06,t)*(1-ease(23.14,25.38,t))*.80;
+    flarePower.value=(.29*stress+.56*ease(timeline.impact,timeline.impact+.70,t))*
+      (1-ease(timeline.impact+.71,timeline.aftermath+1.1,t));
     seam.visible=flarePower.value>.002;
-    compositor.draw(scene,camera,sky,ease(27.85,34,t),0,gateBlend);
+    compositor.draw(scene,camera,sky,ease(timeline.aftermath+.74,timeline.dark,t),0,gateBlend);
   }
 
   surface.addEventListener('pointerdown',event=>{
@@ -438,7 +566,7 @@ export async function createFilm(host,compact) {
   });
   surface.addEventListener('lostpointercapture',()=>{pointer=null;});
   size();
-  return {draw,size,lowerQuality(){
+  return {draw,size,gateway,lowerQuality(){
     if(quality>.66){quality*=.83;size();}
   },reset(){pan.set(0,0);aim.set(0,0);}};
 }

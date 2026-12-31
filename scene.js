@@ -219,7 +219,7 @@ export function start() {
 
   stage.addEventListener('transform-bouquet', event => {
     if (contextLost) return;
-    const time = event.detail;
+    const { time, gateway } = event.detail;
     if (!originalMaterials.size) {
       const box = stage.getBoundingClientRect();
       const sx = box.width / innerWidth, sy = box.height / innerHeight;
@@ -238,13 +238,17 @@ export function start() {
         if (!departureMaterials.has(original)) {
           const material = original.clone();
           material.defines.BOUQUET_DEPARTURE = 1;
-          material.uniforms = { ...original.uniforms, departure: { value: 0 } };
+          material.uniforms = { ...original.uniforms, departure: { value: 0 },
+            gateway: { value: Array.from({ length: 7 }, () => new T.Vector2()) } };
           departureMaterials.set(original, material);
         }
         object.material = departureMaterials.get(original);
       });
     }
-    for (const material of departureMaterials.values()) material.uniforms.departure.value = time;
+    for (const {uniforms} of departureMaterials.values()) {
+      uniforms.departure.value = time;
+      if (gateway) gateway.forEach((point, i) => uniforms.gateway.value[i].copy(point));
+    }
     scene.traverse(object => {
       if (object.material?.colorWrite === false && time > .42) object.visible = false;
     });

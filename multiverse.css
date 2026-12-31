@@ -105,6 +105,7 @@
   }
 }
 .multiverse.is-transforming { background: transparent; }
+.experience.is-transforming { z-index: 6; pointer-events: none; }
 .experience.is-transforming .dedication,
 .experience.is-transforming .replay { visibility: hidden; }
 .experience.is-transforming::before { opacity: calc(1 - var(--chapter, 0) * .94); }

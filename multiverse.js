@@ -25,8 +25,8 @@ export function connect() {
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer: coarse)').matches||innerWidth<720;
   let world, active=false, origin=0, frame=0, message=-1, pauseAt=0, lastFrame=0, slow=0;
-  const lowMotionShots=[[5,6.39],[9,11.2],[13,15.05],[17,17.8],[19,20.1],
-    [21,22.72],[23,23.6],[26,26.9],[29,29.7],[31,31.25]];
+  const lowMotionShots=[[timeline.takeoff,10.3],[13,15.05],[timeline.approach,22.1],
+    [timeline.interaction,25.2],[timeline.contact,26.3],[timeline.impact,28.1],[timeline.aftermath,30.6]];
 
   function chapterButton() { next.hidden=dedication.hidden||active; }
   new MutationObserver(chapterButton).observe(dedication,{attributes:true,attributeFilter:['hidden']});
@@ -113,9 +113,9 @@ export function connect() {
     const gentle=reduced.matches;
     if(time<timeline.takeoff){
       flowers.style.setProperty('--chapter',smooth(.04,1.00,time));
-      if(!gentle)stage.dispatchEvent(new CustomEvent('transform-bouquet',{detail:time}));
-      cosmos.style.opacity=gentle?smooth(3.42,4.27,time):smooth(2.91,4.35,time);
-      if(time>(gentle?3.40:2.87))world?.draw(gentle?3.76:time,!gentle);
+      cosmos.style.opacity=gentle?smooth(3.32,4.18,time):smooth(2.76,4.30,time);
+      if(time>(gentle?3.30:2.62))world?.draw(gentle?4.46:time,!gentle);
+      if(!gentle)stage.dispatchEvent(new CustomEvent('transform-bouquet',{detail:{time,gateway:world?.gateway}}));
       return;
     }
     if(!flowers.hidden){

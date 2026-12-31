@@ -1,4 +1,5 @@
 export const timeline = Object.freeze({
-  takeoff: 5, emerge: 9, approach: 19, contact: 22.70, collapse: 26,
-  dark: 34, rebirth: 34.48, realities: 35.13, promise: 37.13, greeting: 39.38, finish: 42,
+  gateBuild: 2.85, gateOpen: 3.75, gateCross: 6.65, takeoff: 6.8,
+  approach: 19, interaction: 24, contact: 26, impact: 27, aftermath: 29, collapse: 31.6,
+  dark: 34, realities: 35.13, promise: 37.13, greeting: 39.38, finish: 42,
 });

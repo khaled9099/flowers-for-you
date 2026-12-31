@@ -90,6 +90,7 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
       uniform float progress, clock, rose, climb;
       #ifdef BOUQUET_DEPARTURE
       uniform float departure;
+      uniform vec2 gateway[7];
       #endif
       varying vec2 glyphUV;
       varying vec3 litInk;
@@ -132,17 +133,24 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
             projectionMatrix[2][1]/projectionMatrix[1][1])*(-center.z);
           float plume=sin(leave*3.14159);
           view.xy=mix(view.xy,screenCenter*pull+orbital*(1.-pull*.91)+eddy*plume*(5.4+letter.y*9.0),leave);
-          view.z-=leave*leave*(5.0+letter.y*19.);
+          view.z=min(-1.8,view.z+plume*pow(letter.y,3.)*12.-leave*leave*(4.0+letter.y*11.));
           litInk=mix(litInk*(1.+leave*.65),vec3(.09,.94,.52)*(1.+letter.y*1.2),smoothstep(.18,.74,leave));
         }
-        #endif
         gl_Position = projectionMatrix * view;
+        float assemble=smoothstep(2.42+letter.y*.72,3.78+letter.y*.63,departure);
+        int edge=int(mod(letter.x+floor(letter.y*41.),6.));
+        vec2 rail=mix(gateway[edge],gateway[edge+1],fract(letter.y*73.1+letter.z*.36));
+        rail+=vec2(letter.y-.5,letter.z-.5)*.022+position.xy*.004;
+        gl_Position.xy=mix(gl_Position.xy,rail*gl_Position.w,assemble);
+        #else
+        gl_Position = projectionMatrix * view;
+        #endif
         glyphUV = uv;
         cell = letter.x;
         strength = smoothstep(delay * .53, delay * .53 + .20, progress) * (.44 + .56 * build);
         if (climb > .5) strength = smoothstep(.01, .56, build);
         #ifdef BOUQUET_DEPARTURE
-        strength *= 1.-smoothstep(.87,1.,leave)*.95;
+        strength *= mix(1.,.58,smoothstep(.65,1.,leave))*(1.-smoothstep(4.25,5.31,departure));
         #endif
       }`,
     fragmentShader: `

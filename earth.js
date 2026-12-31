@@ -14,9 +14,12 @@ export async function loadEarthMaps(renderer, mobile) {
 
 const vertex=`
   varying vec2 tex;varying vec3 w,nrm,local;
+  uniform vec3 contact;uniform float press;
   void main(){
     tex=uv;local=normalize(position);w=(modelMatrix*vec4(position,1.)).xyz;
     nrm=normalize(mat3(modelMatrix)*normal);
+    float facing=max(0.,dot(nrm,normalize(contact)));
+    w+=nrm*press*(pow(facing,7.)*.24-pow(facing,2.)*.052);
     gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
   }`;
 
@@ -24,7 +27,7 @@ export function earth(radius,alternate,maps,mobile){
   const [day,night,clouds]=maps;
   const u={land:{value:day},night:{value:night},clouds:{value:clouds},
     air:{value:new T.Color(alternate?'#30dbaa':'#498fff')},alt:{value:alternate?1:0},spin:{value:0},
-    heat:{value:0},damage:{value:0},contact:{value:new T.Vector3(1,0,0)}};
+    heat:{value:0},damage:{value:0},press:{value:0},contact:{value:new T.Vector3(1,0,0)}};
   const body=new T.Mesh(new T.SphereGeometry(radius,mobile?64:104,mobile?36:64),new T.ShaderMaterial({
     uniforms:u,vertexShader:vertex,
     fragmentShader:`
@@ -51,15 +54,19 @@ export function earth(radius,alternate,maps,mobile){
         vec3 city=texture2D(night,uv).rgb*(1.-dusk)*(1.-cloud*.68)*mix(.85,1.24,alt);
         vec3 atmosphere=air*pow(1.-max(0.,dot(N,V)),3.35)*(.08+dusk*.56);
         float hit=dot(N,normalize(contact));
-        float rim=smoothstep(.56,.98,hit);
+        float rim=smoothstep(-.12,.97,hit);
         float terrain=fbm(local*12.);
         float detail=fbm(local*32.);
         float edge=hit+terrain*.27+detail*.13;
         float boundary=mix(1.36,-1.12,damage);
         if(damage>.001&&edge>boundary)discard;
         float cuts=exp(-abs(edge-boundary)*45.)*smoothstep(.035,.23,damage);
-        float rifts=pow(1.-abs(detail-.50)*2.,20.)*rim*heat*(.30+.70*terrain);
-        vec3 glow=vec3(1.,.41,.135)*(cuts*1.83+rifts*.70+rim*heat*.36);
+        vec3 fissureSpace=local*13.+vec3(terrain,detail,terrain-detail)*2.7;
+        float fault=abs(fbm(fissureSpace)-.52);
+        float vein=abs(fbm(fissureSpace*2.07+terrain*.49)-.50);
+        float rifts=(exp(-fault*111.)*.76+exp(-vein*93.)*.24)*rim*heat*
+          smoothstep(.25,.72,terrain+.41*rim);
+        vec3 glow=vec3(1.,.42,.16)*(cuts*1.89+rifts*1.35+rim*rim*heat*.26);
         vec3 cloudColor=mix(vec3(.65,.74,.90),vec3(.64,.83,.76),alt)
           *(.025+pow(lambert,.73)*.94+rim*heat*.64);
         vec3 lit=mix(landLight*(1.-shadow*.29)+spec*.49,cloudColor,cloud*.88)+city+atmosphere+glow;
