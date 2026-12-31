@@ -8,7 +8,7 @@
   <meta name="description" content="Pink roses, small white flowers, a silver ribbon, and a little something for you.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="./cinema.css?v=3">
-  <link rel="stylesheet" href="./multiverse.css?v=film">
+  <link rel="stylesheet" href="./multiverse.css?v=score">
   <title>Flowers for You</title>
 </head>
 <body>
@@ -36,11 +36,12 @@
     <p class="film-status" hidden></p>
     <div class="reveal" aria-live="polite" aria-atomic="true" hidden></div>
     <button class="experience-replay" type="button" hidden><span aria-hidden="true">&#8635;</span> Replay</button>
-    <audio id="experience-audio" preload="none" hidden></audio>
+    <button class="experience-mute" type="button" hidden>Mute</button>
+    <audio id="experience-audio" preload="auto" hidden></audio>
   </section>
   <script type="module">
-    import('./multiverse.js?v=film').then(({ connect }) => connect());
-    import('./scene.js?v=9').then(({ start }) => start()).catch(() => {
+    import('./multiverse.js?v=score').then(({ connect }) => connect());
+    import('./scene.js?v=score').then(({ start }) => start()).catch(() => {
       document.querySelector('.stage canvas')?.remove();
       document.querySelector('.portrait').hidden = false;
       document.querySelector('.dedication').hidden = false;

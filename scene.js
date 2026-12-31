@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow, whiteSprays } from './botany.js?v=7';
-import { glyphSurface, makeAtlas } from './letters.js?v=film';
+import { glyphSurface, makeAtlas } from './letters.js?v=score';
 
 const turn = Math.PI * 2;
 const flowers = [];
@@ -219,7 +219,7 @@ export function start() {
 
   stage.addEventListener('transform-bouquet', event => {
     if (contextLost) return;
-    const { time, gateway } = event.detail;
+    const { time, gateway, energy = 0 } = event.detail;
     if (!originalMaterials.size) {
       const box = stage.getBoundingClientRect();
       const sx = box.width / innerWidth, sy = box.height / innerHeight;
@@ -238,7 +238,7 @@ export function start() {
         if (!departureMaterials.has(original)) {
           const material = original.clone();
           material.defines.BOUQUET_DEPARTURE = 1;
-          material.uniforms = { ...original.uniforms, departure: { value: 0 },
+          material.uniforms = { ...original.uniforms, departure: { value: 0 }, scoreEnergy: { value: 0 },
             gateway: { value: Array.from({ length: 7 }, () => new T.Vector2()) } };
           departureMaterials.set(original, material);
         }
@@ -247,6 +247,7 @@ export function start() {
     }
     for (const {uniforms} of departureMaterials.values()) {
       uniforms.departure.value = time;
+      uniforms.scoreEnergy.value = energy;
       if (gateway) gateway.forEach((point, i) => uniforms.gateway.value[i].copy(point));
     }
     scene.traverse(object => {

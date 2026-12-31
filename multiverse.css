@@ -87,9 +87,26 @@
 }
 
 .experience-replay span { margin-right: .25rem; }
-.chapter-next:focus-visible, .experience-replay:focus-visible {
+.chapter-next:focus-visible, .experience-replay:focus-visible, .experience-mute:focus-visible {
   outline: 2px solid #f7e6ed;
   outline-offset: 4px;
+}
+
+.experience-mute {
+  position: fixed;
+  z-index: 4;
+  top: max(14px, calc(env(safe-area-inset-top) + 8px));
+  right: max(14px, calc(env(safe-area-inset-right) + 8px));
+  min-height: 44px;
+  min-width: 62px;
+  padding: .5rem .8rem;
+  border: 1px solid #d4a0b35c;
+  border-radius: 2rem;
+  background: #100a10d9;
+  color: #f6e9ec;
+  font: 500 .7rem system-ui, sans-serif;
+  letter-spacing: .07em;
+  cursor: pointer;
 }
 
 @media (max-width: 720px) and (orientation: portrait) {

@@ -270,11 +270,11 @@ function impactField(rand,compact) {
   }
   g.setAttribute('position',new T.Float32BufferAttribute(spread,3));
   g.setAttribute('seed',new T.Float32BufferAttribute(seeds,3));
-  const u={age:{value:0},decay:{value:0}};
+  const u={age:{value:0},decay:{value:0},scoreEnergy:{value:0}};
   const sparks=new T.Points(g,new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
     vertexShader:`
-      attribute vec3 seed;uniform float age,decay;varying float light,heat;
+      attribute vec3 seed;uniform float age,decay,scoreEnergy;varying float light,heat;
       void main(){
         float life=max(0.,age-seed.z*.39);
         float wave=step(.53,seed.x);
@@ -287,7 +287,7 @@ function impactField(rand,compact) {
         gl_Position=projectionMatrix*eye;
         gl_PointSize=clamp((20.+seed.y*75.)/max(1.,-eye.z),1.,8.);
         heat=clamp(1.-life*.23-seed.z*.4,0.,1.);
-        light=smoothstep(0.,.19,life)*(1.-smoothstep(1.95,5.4,life))*(1.-decay);
+        light=smoothstep(0.,.19,life)*(1.-smoothstep(1.95,5.4,life))*(1.-decay)*(1.+.20*scoreEnergy);
       }`,
     fragmentShader:`
       varying float light,heat;void main(){
@@ -320,10 +320,10 @@ function impactField(rand,compact) {
   farVapor.rotation.set(.44,-.59,.51);
   farVapor.position.z=-.63;
   group.add(vapor,farVapor);
-  function update(age,collapse){
+  function update(age,collapse,energy){
     group.visible=age>=0&&collapse<.97;
     if(!group.visible)return;
-    u.age.value=age;u.decay.value=collapse;
+    u.age.value=age;u.decay.value=collapse;u.scoreEnergy.value=energy;
     const a=collapse*1.46;
     const axis=v(0,0,1);
     for(const {mesh,origin,direction,speed,phase,shape,release} of shards){
@@ -350,7 +350,7 @@ function postProcess(renderer) {
   const blurB=new T.WebGLRenderTarget(1,1,{depthBuffer:false});
   const b={image:{value:full.texture},stepUV:{value:new T.Vector2()},threshold:{value:1}};
   const c={image:{value:full.texture},prior:{value:previous.texture},blend:{value:0},
-    bloom:{value:blurA.texture},black:{value:0},exit:{value:0},aspect:{value:1}};
+    bloom:{value:blurA.texture},black:{value:0},exit:{value:0},aspect:{value:1},scoreEnergy:{value:0}};
   const blur=panel(`
     varying vec2 tex;uniform sampler2D image;uniform vec2 stepUV;uniform int threshold;
     vec3 extract(vec2 p){
@@ -364,12 +364,13 @@ function postProcess(renderer) {
       gl_FragColor=vec4(v,1.);
     }`,b);
   const final=panel(`
-    varying vec2 tex;uniform sampler2D image,prior,bloom;uniform float black,exit,aspect,blend;
+    varying vec2 tex;uniform sampler2D image,prior,bloom;uniform float black,exit,aspect,blend,scoreEnergy;
     void main(){
       vec2 p=(tex-.5)*vec2(aspect,1.);
       vec3 scene=texture2D(image,tex).rgb;
       vec3 halo=texture2D(bloom,tex).rgb;
-      vec4 gate=texture2D(prior,tex); vec3 col=(scene+halo*.84)*(1.-gate.a*blend)+gate.rgb*blend;
+      vec4 gate=texture2D(prior,tex);
+      vec3 col=(scene+halo*(.84+.15*scoreEnergy))*(1.-gate.a*blend)+gate.rgb*blend*(1.+.075*scoreEnergy);
       col*=1.-smoothstep(.34,1.02,length(p))*.34;
       col=mix(col,vec3(.14,.37,.37),exit*.88);
       gl_FragColor=vec4(col*(1.-black),1.);
@@ -386,7 +387,7 @@ function postProcess(renderer) {
   function capture(scene,camera){
     renderer.setRenderTarget(previous);renderer.setClearAlpha(0);renderer.clear();renderer.render(scene,camera);renderer.setClearAlpha(1);
   }
-  function draw(scene,camera,backdrop,black,exposure,blend=0){
+  function draw(scene,camera,backdrop,black,exposure,blend,energy){
     renderer.setRenderTarget(full);
     renderer.clear();
     if(backdrop){renderer.render(backdrop,screen);renderer.clearDepth();}
@@ -398,6 +399,7 @@ function postProcess(renderer) {
     renderer.setRenderTarget(blurB);renderer.render(pass,screen);
     blur.visible=false;final.visible=true;
     c.bloom.value=blurB.texture;c.black.value=black;c.exit.value=exposure;c.blend.value=blend;
+    c.scoreEnergy.value=energy;
     renderer.setRenderTarget(null);renderer.render(pass,screen);
   }
   return {resize,draw,capture};
@@ -499,7 +501,7 @@ export async function createFilm(host,compact) {
     camera.updateProjectionMatrix();
   }
 
-  function draw(t,motion=true){
+  function draw(t,motion=true,energy=0){
     pan.lerp(aim,motion?.075:.18);
     let gateBlend=0;
     if(t<timeline.takeoff){
@@ -541,16 +543,16 @@ export async function createFilm(host,compact) {
     blue.u.damage.value=destruction;emerald.u.damage.value=destruction;
     blue.u.heat.value=emerald.u.heat.value=(stress*.44+ease(timeline.impact,timeline.impact+.73,t)*.56)*
       (1-ease(timeline.aftermath-.15,timeline.aftermath+1.1,t));
-    blue.u.press.value=emerald.u.press.value=stress*(.68+compression*.32)*(1-ease(timeline.impact,timeline.aftermath,t));
+    blue.u.press.value=emerald.u.press.value=stress*(.68+compression*.32)*(1-ease(timeline.impact,timeline.aftermath,t))*(1+.055*energy);
     blue.root.visible=emerald.root.visible=destruction<.985;
     impact.group.quaternion.setFromUnitVectors(v(1,0,0),axis);
-    impact.update(t<timeline.contact?-1:impactAge,collapse);
+    impact.update(t<timeline.contact?-1:impactAge,collapse,energy);
     plates.forEach(update=>update(t,destruction,collapse));
     seam.quaternion.copy(camera.quaternion);
     flarePower.value=(.29*stress+.56*ease(timeline.impact,timeline.impact+.70,t))*
       (1-ease(timeline.impact+.71,timeline.aftermath+1.1,t));
     seam.visible=flarePower.value>.002;
-    compositor.draw(scene,camera,sky,ease(timeline.aftermath+.74,timeline.dark,t),0,gateBlend);
+    compositor.draw(scene,camera,sky,ease(timeline.aftermath+.74,timeline.dark,t),0,gateBlend,energy);
   }
 
   surface.addEventListener('pointerdown',event=>{

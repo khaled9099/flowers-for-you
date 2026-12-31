@@ -90,6 +90,7 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
       uniform float progress, clock, rose, climb;
       #ifdef BOUQUET_DEPARTURE
       uniform float departure;
+      uniform float scoreEnergy;
       uniform vec2 gateway[7];
       #endif
       varying vec2 glyphUV;
@@ -151,6 +152,7 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
         if (climb > .5) strength = smoothstep(.01, .56, build);
         #ifdef BOUQUET_DEPARTURE
         strength *= mix(1.,.58,smoothstep(.65,1.,leave))*(1.-smoothstep(4.25,5.31,departure));
+        strength *= 1.+.12*scoreEnergy*leave;
         #endif
       }`,
     fragmentShader: `
