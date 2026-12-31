@@ -16,44 +16,17 @@ export function panel(fragmentShader, uniforms) {
   }));
 }
 
-export function nebula() {
-  const u={aspect:{value:1},view:{value:new T.Vector2()},time:{value:0},gravity:{value:0},hole:{value:new T.Vector2()}};
+export function deepSpace() {
+  const u={aspect:{value:1},view:{value:new T.Vector2()},quiet:{value:0}};
   const card=panel(`
-    varying vec2 tex; uniform float aspect,time,gravity;uniform vec2 view,hole;
+    varying vec2 tex;uniform float aspect,quiet;uniform vec2 view;
     ${noise}
-    float ridges(vec3 p){return pow(1.-abs(fbm(p)*2.-1.),4.);}
     void main(){
-      vec2 screen=(tex-.5)*vec2(aspect,1.), center=(screen-hole);
-      float r=length(center);
-      vec2 warp=center*(1.+gravity*.19/(.18+r));
-      warp=rotate(gravity*.18/(.14+r))*warp;
-      vec2 uv=warp+hole+view*.10;
-      vec3 p=vec3(uv*vec2(3.1,3.55),2.2);
-      vec2 flow=vec2(fbm(p+1.),fbm(p+9.));
-      float feather=fbm(p*1.31+vec3(flow*2.1,.5));
-      float cloud=pow(max(0.,feather-.20),2.)*2.4;
-      float wisp=ridges(p*2.1+vec3(flow*3.,1.))*cloud;
-      float band=exp(-abs(uv.y+.32*uv.x+.11)*2.35);
-      vec3 deep=vec3(.002,.004,.013)+vec3(.033,.025,.099)*cloud*band;
-      vec3 emerald=vec3(.025,.130,.100);
-      vec3 violet=vec3(.100,.034,.144);
-      float hue=fbm(p*.83+vec3(-4.,3.2,.2));
-      vec3 col=deep+mix(emerald,violet,smoothstep(.25,.69,hue))*wisp*(.34+.68*band);
-      float fine=hash(vec3(floor(uv*535.),1.));
-      col+=step(.9986,fine)*vec3(.22,.36,.47)*(.55+.45*n(vec3(uv*41.,time*.21)));
-      col+=exp(-r*r*640.)*vec3(.11,.35,.27)*smoothstep(.49,.90,gravity);
-      float fracture=0.;
-      if(gravity>.2){
-        float a=atan(center.y,center.x);
-        float sector=floor((a+3.14159)*4.12);
-        float edge=fract((a+3.14159)*4.12)-.5;
-        float branch=(n(vec3(r*43.,sector*7.,1.))-.5)*.39+(n(vec3(r*95.,sector*5.,2.))-.5)*.16;
-        float lengthLimit=.24+.65*hash(vec3(sector,17.,3.));
-        fracture=exp(-abs(edge+branch)*100.)*smoothstep(.12,.22,r)*(1.-smoothstep(lengthLimit,lengthLimit+.14,r));
-      }
-      col+=fracture*vec3(.09,.26,.27)*smoothstep(.23,.66,gravity)*(1.-smoothstep(.73,.94,gravity));
-      col*=.71*(1.-.59*smoothstep(.40,1.12,length(screen)));
-      col+=(hash(vec3(gl_FragCoord.xy,3.))-.5)*.004;
+      vec2 screen=(tex-.5)*vec2(aspect,1.);
+      vec2 p=screen+view*.075;
+      float dust=fbm(vec3(p*5.5,2.6));
+      float faint=pow(max(0.,dust-.24),2.)*exp(-abs(p.y+.31*p.x+.08)*3.8);
+      vec3 col=vec3(.0011,.00135,.0023)+vec3(.023,.023,.031)*faint*(1.-quiet);
       gl_FragColor=vec4(col,1.);
     }`,u);
   const scene=new T.Scene();scene.add(card);

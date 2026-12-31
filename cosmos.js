@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { nebula, noise, panel, planet, rings } from './film-materials.js';
+import { deepSpace, noise, panel, planet, rings } from './film-materials.js';
 import { earth, loadEarthMaps } from './earth.js';
 import { timeline } from './film-timeline.js';
 
@@ -31,7 +31,7 @@ function makeGate() {
         float fog=fbm(vec3(at*.35,4.));
         float near=exp(-max(0.,abs(at.x)-3.)*.39)*exp(-max(0.,abs(at.y)-4.)*.65);
         float beam=exp(-abs(abs(at.x)-4.6)*6.)*.05+exp(-abs(abs(at.x)-5.31)*11.)*.027;
-        vec3 ink=vec3(.003,.013,.018)+vec3(.018,.12,.100)*near*(.38+.67*fog)+vec3(.24,.58,.47)*beam;
+        vec3 ink=vec3(.004,.006,.010)+vec3(.032,.045,.052)*near*(.38+.67*fog)+vec3(.24,.43,.40)*beam;
         gl_FragColor=vec4(ink,1.);
         #include <colorspace_fragment>
       }`,
@@ -83,11 +83,11 @@ function makeGate() {
 function galaxyField(rand,compact) {
   const points=[],inks=[],seeds=[];
   const centers=[
-    [-10.9,5.9,-22.5,8.1,.33,.27,0x54d1b1,0xc0f5ce],
+    [-10.9,5.9,-22.5,8.1,.33,.27,0x698dba,0xf3ddc5],
     [10.6,6.7,-27.4,8.3,.55,-.35,0x8195f7,0xffc7a6],
     [-7.6,-8.6,-24.0,7.9,.43,.52,0xbc74df,0xf5d4f3],
-    [2.9,6.9,-34.9,5.3,.33,-.22,0x6db2dc,0xc8ffed],
-    [10.5,-7.1,-34.4,5.5,.87,.18,0x478fc1,0x9ff2dc],
+    [2.9,6.9,-34.9,5.3,.33,-.22,0x7284aa,0xe4e6ff],
+    [10.5,-7.1,-34.4,5.5,.87,.18,0x778aaa,0xe7d8bd],
   ];
   const position=new T.Vector3(),orientation=new T.Euler(),ink=new T.Color(),rim=new T.Color(),coreColor=new T.Color();
   const write=(x,y,z,brightness,s,haze=0)=>{points.push(x,y,z);inks.push(ink.r*brightness,ink.g*brightness,ink.b*brightness);seeds.push(rand(),s,rand(),haze);};
@@ -108,35 +108,37 @@ function galaxyField(rand,compact) {
         (.39+rand()*.45+heart*.86)*fall,cloud?3.9+rand()*4.:.35+rand()*.72+heart*.48,cloud?1:0);
     }
   });
-  ink.set('#b8ceed');
-  for(let i=0;i<(compact?1400:3100);i++){
-    write((rand()-.5)*96,(rand()-.5)*73,-rand()*92+4,.11+rand()*.64,rand()>.992?2.25:.31+rand()*.77);
+  ink.set('#ced7eb');
+  for(let i=0;i<(compact?950:1820);i++){
+    write((rand()-.5)*96,(rand()-.5)*73,-rand()*92+4,.13+rand()*.71,rand()>.996?1.4:.28+rand()*.64,2);
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
   geometry.setAttribute('ink',new T.Float32BufferAttribute(inks,3));
   geometry.setAttribute('seed',new T.Float32BufferAttribute(seeds,4));
-  const u={time:{value:0},pull:{value:0},hole:{value:v(0,0,-15)},density:{value:1}};
+  const u={time:{value:0},pull:{value:0},focus:{value:v(0,0,-15)},density:{value:1},quiet:{value:0}};
   const m=new T.ShaderMaterial({
     uniforms:u,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
     vertexShader:`
-      attribute vec3 ink;attribute vec4 seed;uniform float time,pull,density;uniform vec3 hole;
+      attribute vec3 ink;attribute vec4 seed;uniform float time,pull,density,quiet;uniform vec3 focus;
       varying vec3 color;varying float alpha,spike,haze;
       void main(){
-        vec3 rel=position-hole;
+        float distant=step(1.5,seed.w);
+        vec3 rel=position-focus;
         float stagger=seed.z*.19;
-        float draw=smoothstep(stagger,.995,pull);
-        float a=draw*draw*(5.7+seed.x*2.6);
+        float draw=smoothstep(stagger,.995,pull)*(1.-distant);
+        float a=draw*draw*(2.3+seed.x*1.5);
         float c=cos(a),s=sin(a);
         rel.xy=mat2(c,-s,s,c)*rel.xy;
         rel.xz*=1.-draw*.997;
         rel.y*=1.-pow(draw,.76)*.997;
-        vec4 view=modelViewMatrix*vec4(rel+hole,1.);
+        vec4 view=modelViewMatrix*vec4(rel+focus,1.);
         gl_Position=projectionMatrix*view;
-        gl_PointSize=clamp(density*(47.+draw*23.)*seed.y/max(.05,-view.z),.85,mix(11.,29.,seed.w));
-        color=mix(ink,vec3(.32,.84,1.),draw*.69)*(.89+.19*sin(time*1.45+seed.x*25.));
-        alpha=1.-smoothstep(.89,1.,pull);
-        spike=step(1.75,seed.y)*(1.-seed.w);haze=seed.w;
+        haze=seed.w*(1.-distant);
+        gl_PointSize=clamp(density*39.*seed.y/max(.05,-view.z),.90,mix(8.,26.,haze));
+        color=ink;
+        alpha=mix((1.-quiet*.98)*(1.-smoothstep(.57,.90,pull)),.82,distant);
+        spike=0.;
       }`,
     fragmentShader:`
       varying vec3 color;varying float alpha,spike,haze;
@@ -197,7 +199,7 @@ function impactField(rand,compact) {
       shape:mesh.scale.clone()});
   }
   const parameters=[];
-  const count=compact?1300:3800;
+  const count=compact?3100:7700;
   for(let i=0;i<count;i++){
     const a=rand()*tau,h=rand()*2-1,k=Math.sqrt(1-h*h);
     parameters.push(k*Math.cos(a),h,k*Math.sin(a),rand(),rand(),rand());
@@ -216,16 +218,16 @@ function impactField(rand,compact) {
       attribute vec3 seed;uniform float age,decay;varying float light,heat;
       void main(){
         float life=max(0.,age-seed.z*.39);
-        vec3 p=position*(.22+seed.y*.72+life*(.98+seed.x*4.4));
-        p.z*=.81; p.y-=life*life*.15;
-        float a=decay*4.;
+        vec3 p=position*(.14+seed.y*.69+life*(.83+seed.x*5.8));
+        p.x*=.62; p.y*=1.13; p.z*=.94;
+        float a=decay*1.24;
         p.xy=mat2(cos(a),-sin(a),sin(a),cos(a))*p.xy;
         p*=1.-decay;
         vec4 eye=modelViewMatrix*vec4(p,1.);
         gl_Position=projectionMatrix*eye;
         gl_PointSize=clamp((20.+seed.y*75.)/max(1.,-eye.z),1.,8.);
         heat=clamp(1.-life*.23-seed.z*.4,0.,1.);
-        light=smoothstep(0.,.2,life)*(1.-smoothstep(2.5,6.1,life))*(1.-decay);
+        light=smoothstep(0.,.19,life)*(1.-smoothstep(1.95,5.4,life))*(1.-decay);
       }`,
     fragmentShader:`
       varying float light,heat;void main(){
@@ -236,35 +238,43 @@ function impactField(rand,compact) {
   }));
   sparks.frustumCulled=false;
   group.add(sparks);
-  const shock=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
+  const vapor=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
     uniforms:u,transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
     vertexShader:`varying vec2 tex;void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`
       varying vec2 tex;uniform float age;
       ${noise}
       void main(){
-        vec2 p=(tex-.5)*2.;float a=atan(p.y,p.x),r=length(p);
-        float edge=.73+.004*sin(a*11.+age*2.);
-        float pulse=exp(-abs(r-edge)*84.)+exp(-abs(r-edge+.072)*34.)*.47;
-        float light=pulse*(.31+.69*n(vec3(cos(a)*17.,sin(a)*17.,age)))*(1.-smoothstep(1.75,3.4,age));
-        gl_FragColor=vec4(1.,.53,.20,light*.72);
+        vec2 p=(tex-.5)*2.;float r=length(p);
+        float turbulence=fbm(vec3(p*7.,age*.24));
+        float fine=fbm(vec3(p*19.+turbulence*.65,age*.12));
+        float density=pow(max(0.,turbulence+.39*fine-.34),1.55);
+        float roll=exp(-pow((r-(.49+.14*turbulence))*3.8,2.));
+        float fade=smoothstep(0.,.31,age)*(1.-smoothstep(1.4,4.1,age))*(1.-smoothstep(.78,1.,r));
+        vec3 color=mix(vec3(.52,.18,.071),vec3(1.,.76,.48),exp(-r*r*7.));
+        gl_FragColor=vec4(color,fade*density*roll*.67);
       }`,
   }));
-  shock.rotation.set(-.36,.48,-.14);group.add(shock);
+  vapor.rotation.set(-.38,.43,-.12);
+  const farVapor=vapor.clone();
+  farVapor.rotation.set(.44,-.59,.51);
+  farVapor.position.z=-.63;
+  group.add(vapor,farVapor);
   function update(age,collapse){
     group.visible=age>=0&&collapse<.97;
     if(!group.visible)return;
     u.age.value=age;u.decay.value=collapse;
-    const a=collapse*4.1;
+    const a=collapse*1.46;
     const axis=v(0,0,1);
     for(const {mesh,origin,direction,speed,phase,shape} of shards){
-      mesh.position.copy(origin).addScaledVector(direction,speed*age).applyAxisAngle(axis,a).multiplyScalar(1.-collapse);
+      mesh.position.copy(origin).addScaledVector(direction,speed*age*1.31).applyAxisAngle(axis,a).multiplyScalar(1.-collapse*.42);
       mesh.rotation.set(phase+age*.83,phase*.7+age*1.18,age*.74+phase*.32);
       mesh.scale.copy(shape).multiplyScalar(1.-ease(.02,.86,collapse)*.91);
     }
     rockAge.value=age;
-    shock.visible=age<3.5;
-    shock.scale.setScalar(.39+age*4.2);
+    vapor.visible=farVapor.visible=age<4.1;
+    vapor.scale.set(.51+age*4.6,.83+age*5.8,1);
+    farVapor.scale.set(.49+age*3.9,.61+age*5.2,1);
   }
   return {group,update};
 }
@@ -341,7 +351,7 @@ export async function createFilm(host,compact) {
   host.replaceChildren(surface);
   const rand=random(392216);
   const gate=makeGate(), entrance=new T.Scene(); entrance.add(gate.root);
-  const sky=nebula();
+  const sky=deepSpace();
   const stars=galaxyField(rand,compact);
   const scene=new T.Scene();scene.add(stars.cloud);
   const camera=new T.PerspectiveCamera(49,1,.055,170);
@@ -379,7 +389,7 @@ export async function createFilm(host,compact) {
   }));
   seam.position.copy(collisionPoint).add(v(0,0,1.05));seam.renderOrder=3;scene.add(seam);
 
-  const screenCenter=new T.Vector3(),look=new T.Vector3(),pan=new T.Vector2(),aim=new T.Vector2();
+  const look=new T.Vector3(),pan=new T.Vector2(),aim=new T.Vector2();
   const zAxis=v(0,0,1);
   let w=1,h=1,frameDpr=1,quality=1,mobileAspect=false,pointer=null,lastX=0,lastY=0;
   const keyframes=[
@@ -388,8 +398,8 @@ export async function createFilm(host,compact) {
     [14,-1.65,1.65,9.3,2.1,-.31,-14,49],
     [17,3.7,2.8,12.6,2.7,1.05,-13,47],
     [timeline.approach,.9,2.18,10.9,0,.10,-12,48],
-    [timeline.contact,.35,1.52,3.15,0,.0,-12,44],
-    [25,-1.45,1.81,6.2,0,.0,-12,48],
+    [timeline.contact,.28,1.49,2.67,0,.0,-12,44],
+    [25,-1.15,1.68,3.6,0,.0,-12,46],
     [26,-1.4,.49,15.6,0,.15,-15,48],
     [29,1.1,2.6,11.7,0,.18,-15,50],
     [34,.1,.9,4.1,0,.11,-15,50],
@@ -433,13 +443,14 @@ export async function createFilm(host,compact) {
     pan.lerp(aim,motion?.075:.18);
     let gateBlend=0;
     if(t<7.65){
-      const approach=ease(3.25,7.34,t);
+      const glide=ease(3.12,7.46,t);
+      const approach=glide*(.54+.46*glide);
       gate.open(Math.min(5.59,2.85+(t-2.85)*.76));
       gateCamera.position.set(lerp(mobileAspect?-.52:-1.02,0,approach),.16,
         lerp(mobileAspect?20:15.7,2.12,approach));
       gateCamera.lookAt(0,0,-2);
       compositor.capture(entrance,gateCamera);
-      gateBlend=1-ease(7.29,7.65,t);
+      gateBlend=1-ease(7.09,7.65,t);
     }
     const collapse=ease(timeline.collapse,timeline.dark,t);
     const approach=ease(timeline.approach,timeline.contact,t);
@@ -451,10 +462,11 @@ export async function createFilm(host,compact) {
     const recoil=ease(timeline.contact,25.3,t)*.3;
     blue.root.position.set(-6.7*reach,2.5,-10.4).lerp(other.copy(collisionPoint).addScaledVector(axis,-blue.radius-recoil+.055),approach);
     emerald.root.position.set(7.9*reach,-2.1,-17.2).lerp(other.copy(collisionPoint).addScaledVector(axis,emerald.radius+recoil-.055),approach);
-    const recede=ease(17.45,21.3,t)*(1-ease(26,28.7,t));
+    const recede=ease(17.45,21.3,t);
     saturn.root.position.set(lerp(5.2*reach,29.0,recede),lerp(.10,7.4,recede),lerp(-20.3,-32,recede));
     violet.root.position.set(lerp(8.8*reach,25.4,recede),lerp(4.1,7.2,recede),-23.2);
     moon.root.position.set(lerp(-4.8*reach,-19.3,recede),lerp(-3.8,-6.3,recede),-17.4);
+    saturn.root.visible=violet.root.visible=moon.root.visible=t<23;
     for(const [i,w] of worlds.entries()){
       w.u.spin.value=t*(.06+i*.013);
       w.root.rotation.set(.15+i*.10,i<2?i*1.72+.25:0,(i-1)*.23);
@@ -475,12 +487,11 @@ export async function createFilm(host,compact) {
     flarePower.value=ease(21.75,23.06,t)*(1-ease(23.14,25.38,t))*.80;
     seam.visible=flarePower.value>.002;
     stars.u.time.value=t;stars.u.pull.value=collapse;
+    stars.u.quiet.value=ease(16.8,21.45,t);
     stars.cloud.rotation.z=0;
-    screenCenter.copy(center).project(camera);
-    sky.u.hole.value.set(screenCenter.x*.5*camera.aspect,screenCenter.y*.5);
-    sky.u.gravity.value=collapse;sky.u.time.value=t;
+    sky.u.quiet.value=stars.u.quiet.value;
     sky.u.view.value.set(camera.position.x*.16,camera.position.y*.13);
-    compositor.draw(scene,camera,sky.scene,ease(32.21,34,t),0,gateBlend);
+    compositor.draw(scene,camera,sky.scene,ease(27.85,34,t),0,gateBlend);
   }
 
   surface.addEventListener('pointerdown',event=>{
