@@ -1,4 +1,4 @@
-import {scoreFor, soundtrack} from './film-timeline.js';
+import {scoreFor, soundtrack} from './film-timeline.js?v=readable';
 
 export function createScore(audio, button) {
   const edit=scoreFor(soundtrack.edit);

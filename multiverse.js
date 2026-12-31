@@ -1,6 +1,6 @@
 import { createFilm, ease } from './cosmos.js?v=orbit';
-import { timeline } from './film-timeline.js';
-import { createScore } from './film-audio.js';
+import { timeline } from './film-timeline.js?v=readable';
+import { createScore } from './film-audio.js?v=readable';
 
 const smooth = (a, b, x) => {
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)));

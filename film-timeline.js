@@ -1,7 +1,7 @@
 export const timeline = Object.freeze({
   gateBuild: 2.85, gateOpen: 3.75, gateCross: 6.65, takeoff: 6.8,
   approach: 19, interaction: 24, contact: 26, impact: 27, aftermath: 29, collapse: 31.6,
-  dark: 34, realities: 35.13, promise: 37.13, greeting: 39.38, finish: 42,
+  dark: 34, realities: 35.13, promise: 37.13, greeting: 40.95, finish: 43.6,
 });
 
 // Absolute seconds in the supplied SIENNA SPIRO recording. First contact
@@ -15,7 +15,7 @@ export const soundtrack = Object.freeze({
       gateBuild:121.810, gateOpen:122.668, gateCross:125.302, takeoff:125.491,
       approach:142.014, interaction:147.611, contact:149.776, impact:150.664,
       aftermath:153.288, collapse:156.102, dark:157.628,
-      realities:158.347, promise:160.023, greeting:162.098,
+      realities:158.347, promise:160.023, greeting:163.924,
     }),
   }),
 });
