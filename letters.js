@@ -88,6 +88,9 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
     vertexShader: `
       attribute vec3 anchor, across, along, ink, letter;
       uniform float progress, clock, rose, climb;
+      #ifdef BOUQUET_DEPARTURE
+      uniform float departure;
+      #endif
       varying vec2 glyphUV;
       varying vec3 litInk;
       varying float cell, strength;
@@ -114,11 +117,33 @@ export function glyphSurface(surface, atlas, gap, random, { rose = false, climb 
         litInk += vec3(.35, .10, .17) * (.10 * spark + .12 * shimmer);
         vec4 view = modelViewMatrix * vec4(p, 1.0);
         view.z += .011;
+        #ifdef BOUQUET_DEPARTURE
+        float leave = 0.;
+        if (departure > 0.) {
+          vec3 center = (modelViewMatrix * vec4(anchor, 1.)).xyz;
+          float order = .11 * clamp(2.6-center.y,0.,6.) + letter.y*1.5;
+          leave = smoothstep(order,order+2.75,departure);
+          float pull=smoothstep(.19,1.,leave);
+          float rotation=leave*(5.0+letter.y*5.2);
+          float sn=sin(rotation),cs=cos(rotation);
+          vec2 orbital=mat2(cs,-sn,sn,cs)*vec2(center.x,center.y+.23);
+          vec2 eddy=vec2(cos(a+rotation),sin(a+rotation));
+          vec2 screenCenter=vec2(projectionMatrix[2][0]/projectionMatrix[0][0],
+            projectionMatrix[2][1]/projectionMatrix[1][1])*(-center.z);
+          float plume=sin(leave*3.14159);
+          view.xy=mix(view.xy,screenCenter*pull+orbital*(1.-pull*.91)+eddy*plume*(5.4+letter.y*9.0),leave);
+          view.z-=leave*leave*(5.0+letter.y*19.);
+          litInk=mix(litInk*(1.+leave*.65),vec3(.09,.94,.52)*(1.+letter.y*1.2),smoothstep(.18,.74,leave));
+        }
+        #endif
         gl_Position = projectionMatrix * view;
         glyphUV = uv;
         cell = letter.x;
         strength = smoothstep(delay * .53, delay * .53 + .20, progress) * (.44 + .56 * build);
         if (climb > .5) strength = smoothstep(.01, .56, build);
+        #ifdef BOUQUET_DEPARTURE
+        strength *= 1.-smoothstep(.87,1.,leave)*.95;
+        #endif
       }`,
     fragmentShader: `
       uniform sampler2D atlas;

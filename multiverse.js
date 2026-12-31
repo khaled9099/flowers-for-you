@@ -1,4 +1,5 @@
-import { createCosmos } from './cosmos.js';
+import { createFilm, ease } from './cosmos.js?v=film';
+import { timeline } from './film-timeline.js';
 
 const smooth = (a, b, x) => {
   const t=Math.max(0,Math.min(1,(x-a)/(b-a)));
@@ -14,7 +15,6 @@ function filmParticles(canvas, compact) {
   const ctx=canvas.getContext('2d');
   let width=0,height=0;
   let pieces=[];
-  const colors=Array.from({length:12},(_,i)=>`rgb(${94+i*8},${225+i*2},${158+i*6})`);
   const roses=['#ed6caa','#f695c2','#ffbddc','#ffd6e6','#f6e0e9','#ffffff'];
   function fit() {
     const bounds=canvas.getBoundingClientRect();
@@ -23,97 +23,46 @@ function filmParticles(canvas, compact) {
     canvas.width=Math.round(width*pixelRatio); canvas.height=Math.round(height*pixelRatio);
     ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
   }
-  function capture(image, bounds) {
-    const sample=document.createElement('canvas');
-    const sampleHeight=compact?145:204;
-    sample.height=sampleHeight;
-    sample.width=Math.max(1,Math.round(bounds.width/bounds.height*sampleHeight));
-    const brush=sample.getContext('2d',{willReadFrequently:true});
-    brush.drawImage(image,0,0,sample.width,sample.height);
-    const pixels=brush.getImageData(0,0,sample.width,sample.height).data;
-    for(let y=0;y<sample.height;y++){
-      for(let x=0;x<sample.width;x++){
-        const i=(y*sample.width+x)*4;
-        if(pixels[i+3]<47 || Math.random()>.64)continue;
-        const [r,g,b]=pixels.subarray(i,i+3);
-        pieces.push({
-          x:bounds.x+bounds.width*x/sample.width,y:bounds.y+bounds.height*y/sample.height,
-          a:Math.random()*Math.PI*2, fly:.24+Math.random()*.76,size:1+Math.random()*1.9,
-          color:`rgb(${r},${g},${b})`,
-        });
-      }
-    }
-  }
-  function dissolve(t) {
-    ctx.clearRect(0,0,width,height);
-    ctx.globalCompositeOperation='lighter';
-    const swirl=smooth(.29,1.43,t);
-    const burst=smooth(.12,.74,t);
-    for(const p of pieces){
-      const spin=p.a+swirl*(1.7+p.fly);
-      const dx=Math.cos(spin)*p.fly*burst*width*.48;
-      const dy=Math.sin(spin)*p.fly*burst*height*.33;
-      const x=p.x+(width*.50-p.x)*swirl*.81+dx*(1-swirl*.84);
-      const y=p.y+(height*.50-p.y)*swirl*.81+dy*(1-swirl*.84);
-      ctx.fillStyle=swirl>p.fly*.48 ? colors[Math.round(p.fly*11)] : p.color;
-      ctx.globalAlpha=smooth(0,.24,t)*(1-smooth(1.01,1.57,t));
-      ctx.fillRect(x,y,p.size,p.size);
-    }
-    ctx.globalAlpha=1;
-    ctx.globalCompositeOperation='source-over';
-  }
   function prepareGreeting(reveal) {
     pieces=[];
-    const text=reveal.firstElementChild;
-    const style=getComputedStyle(text);
-    const lines=text.textContent.split('\n');
-    const bounds=text.getBoundingClientRect();
-    const font=parseFloat(style.fontSize);
-    const lineHeight=parseFloat(style.lineHeight);
     const s=document.createElement('canvas');
-    s.width=Math.ceil(bounds.width);s.height=Math.ceil(bounds.height);
+    s.width=Math.ceil(width);s.height=Math.ceil(height);
     const b=s.getContext('2d',{willReadFrequently:true});
-    b.font=`${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-    if('letterSpacing' in b) b.letterSpacing=style.letterSpacing;
     b.textBaseline='middle';b.textAlign='center';b.fillStyle='white';
-    lines.forEach((line,i)=>b.fillText(line,s.width/2,(i+.50)*lineHeight+font*.015));
-    const pix=b.getImageData(0,0,s.width,s.height).data;
-    const step=compact?2:3;
-    for(let y=0;y<s.height;y+=step)for(let x=0;x<s.width;x+=step){
-      if(pix[(y*s.width+x)*4+3]<130 || Math.random()>.86)continue;
-      pieces.push({
-        x:x+bounds.x,y:y+bounds.y,
-        a:Math.random()*Math.PI*2, fly:.19+Math.random()*.81,
-        size:.75+Math.random()*1.9,color:roses[(Math.random()*roses.length)|0],
-      });
+    for(const text of reveal.querySelectorAll('.greeting-line')){
+      const style=getComputedStyle(text),bounds=text.getBoundingClientRect();
+      b.font=`${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      if('letterSpacing' in b)b.letterSpacing=style.letterSpacing;
+      b.fillText(text.textContent,bounds.left+bounds.width/2,bounds.top+bounds.height/2+parseFloat(style.fontSize)*.014);
+      const x0=Math.max(0,Math.floor(bounds.left)),y0=Math.max(0,Math.floor(bounds.top));
+      const w=Math.min(s.width-x0,Math.ceil(bounds.width)),h=Math.min(s.height-y0,Math.ceil(bounds.height));
+      if(w<=0||h<=0)continue;
+      const pix=b.getImageData(x0,y0,w,h).data;
+      const step=compact?2:3;
+      for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
+        if(pix[(y*w+x)*4+3]<121||Math.random()>.91)continue;
+        pieces.push({x:x+x0,y:y+y0,a:Math.random()*Math.PI*2,fly:.19+Math.random()*.81,
+          size:.82+Math.random()*1.8,color:roses[(Math.random()*roses.length)|0]});
+      }
     }
   }
   function greeting(t,ambient) {
     ctx.clearRect(0,0,width,height);
     ctx.globalCompositeOperation='lighter';
     for(const p of pieces){
-      const flight=smooth(p.fly*.44,1.34+p.fly*.32,t);
-      const distance=(1-flight)**1.65*p.fly*Math.min(width,height)*.71;
+      const flight=smooth(p.fly*.37,1.8+p.fly*.31,t);
+      const distance=Math.sin(flight*Math.PI)*p.fly*Math.min(width,height)*.63;
       const shimmer=ambient ? .60+.40*Math.sin(p.a*7+t*2.7) : .77;
-      const a=smooth(0,.39,t)*(1-smooth(1.55,3.3,t))*shimmer;
-      const x=p.x+Math.cos(p.a+distance*.009)*distance;
-      const y=p.y+Math.sin(p.a+distance*.009)*distance*.77;
+      const a=smooth(0,.39,t)*shimmer*(1-.34*smooth(1.85,3.6,t));
+      const x=width*.5+(p.x-width*.5)*flight+Math.cos(p.a+flight*6.7)*distance;
+      const y=height*.51+(p.y-height*.51)*flight+Math.sin(p.a+flight*6.7)*distance*.69;
       ctx.fillStyle=p.color;ctx.globalAlpha=a;
       ctx.fillRect(x,y,p.size,p.size);
     }
     ctx.globalAlpha=1;
     ctx.globalCompositeOperation='source-over';
   }
-  function burst(t) {
-    if(t<.78 || t>1.30)return;
-    ctx.clearRect(0,0,width,height);
-    const sprite=ctx.createRadialGradient(width/2,height/2,0,width/2,height/2,height*.42);
-    sprite.addColorStop(0,'#b9ffe8');sprite.addColorStop(.18,'#4794788c');sprite.addColorStop(1,'#0f392600');
-    ctx.fillStyle=sprite;
-    ctx.globalAlpha=smooth(.78,1.14,t)*(1-smooth(1.16,1.3,t))*.45;
-    ctx.fillRect(0,0,width,height);ctx.globalAlpha=1;
-  }
-  return {fit,capture,dissolve,prepareGreeting,greeting,burst,clear(){pieces=[];ctx.clearRect(0,0,width,height);}};
+  return {fit,prepareGreeting,greeting,clear(){pieces=[];ctx.clearRect(0,0,width,height);}};
 }
 
 export function connect() {
@@ -123,176 +72,161 @@ export function connect() {
   const next=flowers.querySelector('.chapter-next');
   const film=document.querySelector('.multiverse');
   const cosmos=film.querySelector('.cosmos');
-  const title=film.querySelector('.world-title');
-  const door=film.querySelector('.portal-door');
+  const status=film.querySelector('.film-status');
   const reveal=film.querySelector('.reveal');
   const again=film.querySelector('.experience-replay');
   const audio=film.querySelector('#experience-audio');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer: coarse)').matches||innerWidth<720;
   const particles=filmParticles(film.querySelector('.film-particles'),compact);
-  let world;
-  let phase='flowers', phaseStart=0, frame=0, message=-1, entered=0;
-  let pointer=null;
+  let world, active=false, origin=0, frame=0, message=-1, pauseAt=0, lastFrame=0, slow=0;
+  const lowMotionShots=[[5,6.39],[9,11.2],[13,15.05],[17,17.8],[19,20.1],
+    [21,22.72],[23,23.6],[26,26.9],[29,29.7],[31,31.25]];
 
-  function chapterButton() {
-    next.hidden=dedication.hidden||phase!=='flowers';
-  }
+  function chapterButton() { next.hidden=dedication.hidden||active; }
   new MutationObserver(chapterButton).observe(dedication,{attributes:true,attributeFilter:['hidden']});
   chapterButton();
 
-  function resize() {
-    if(film.hidden)return;
-    particles.fit();
-    world?.resize();
-    if(message===2) {
-      putMessage(2,true);
-    }
-  }
-
-  function putMessage(index,force=false) {
+  function putMessage(index, force=false) {
     if(index===message&&!force)return;
     message=index;
     const line=document.createElement('span');
-    line.textContent=index===2&&innerWidth<680 ? 'Happy Birthday,\nAyaa.' : messages[index];
+    if(index===2){
+      const title=document.createElement('span'),name=document.createElement('span');
+      title.className='greeting-line';title.textContent='Happy Birthday,';
+      name.className='greeting-line greeting-name';name.textContent='Ayaa.';
+      line.append(title,' ',name);
+    }else line.textContent=messages[index];
     reveal.replaceChildren(line);
     reveal.hidden=false;
     reveal.classList.toggle('is-final',index===2);
     if(index===2&&!reduced.matches)particles.prepareGreeting(reveal);
   }
 
-  function moveTo(nextPhase, now) {
-    phase=nextPhase;
-    phaseStart=now;
+  function resize() {
+    if(film.hidden)return;
+    particles.fit();
+    world?.size();
+    if(message===2)putMessage(2,true);
   }
 
-  function start() {
-    if(phase!=='flowers')return;
-    moveTo('dissolve',performance.now());
-    chapterButton();
+  async function start() {
+    if(active)return;
+    active=true;chapterButton();
     film.hidden=false;
     film.style.opacity=1;
+    film.classList.add('is-transforming');
+    flowers.classList.add('is-transforming');
+    flowers.inert=true;
     cosmos.hidden=false;
     cosmos.style.opacity=0;
-    film.style.background='transparent';
+    status.hidden=true;
     resize();
-    if(!reduced.matches){
-      let captured=false;
-      stage.dispatchEvent(new CustomEvent('capture-bouquet',{detail:surface=>{
-        particles.capture(surface,surface.getBoundingClientRect());
-        captured=true;
-      }}));
-      const poster=stage.querySelector('.portrait');
-      if(!captured && !poster.hidden && poster.complete && poster.naturalWidth){
-        const bounds=poster.getBoundingClientRect();
-        const scale=Math.min(bounds.width/poster.naturalWidth,bounds.height/poster.naturalHeight);
-        const width=poster.naturalWidth*scale,height=poster.naturalHeight*scale;
-        particles.capture(poster,{x:bounds.x+(bounds.width-width)/2,y:bounds.y+(bounds.height-height)/2,width,height});
-      }
-    }
     stage.dispatchEvent(new Event('pause-bouquet'));
     if(world===undefined){
-      try{ world=createCosmos(cosmos,compact); }
-      catch { world=null; film.classList.add('is-fallback'); }
+      try { world=await createFilm(cosmos,compact); }
+      catch { world=null; }
     }
     world?.reset();
-    world?.resize();
-    // A future local audio file may be set on the audio element. Playback begins inside this gesture.
+    world?.size();
+    if(world===null){
+      status.textContent='This device cannot render the 3D journey.';
+      status.hidden=false;
+    }
     if(audio.getAttribute('src'))audio.play().catch(()=>{});
-    phaseStart=performance.now();
+    lastFrame=origin=performance.now();
+    if(!world)origin-=31000;
+    film.dataset.ready='true';
     frame=requestAnimationFrame(tick);
-  }
-
-  function activate() {
-    if(phase!=='explore')return;
-    moveTo('collapse',performance.now());
-    title.hidden=door.hidden=true;
   }
 
   function replay() {
     cancelAnimationFrame(frame);
-    moveTo('flowers',performance.now());
-    film.hidden=true;film.style.opacity=0;
-    flowers.hidden=false;flowers.style.opacity='';
-    title.hidden=door.hidden=reveal.hidden=again.hidden=true;
-    message=-1;particles.clear();
-    if(audio.getAttribute('src')) { audio.pause();audio.currentTime=0; }
+    active=false; film.hidden=true;
+    film.classList.remove('is-transforming');
+    flowers.classList.remove('is-transforming');
+    flowers.style.removeProperty('--chapter');
+    flowers.hidden=false;flowers.inert=false;
+    reveal.hidden=again.hidden=status.hidden=true;
+    message=-1;slow=0;particles.clear();
+    if(audio.getAttribute('src')){audio.pause();audio.currentTime=0;}
     stage.dispatchEvent(new Event('replay-bouquet'));
     chapterButton();
     stage.setAttribute('tabindex','-1');
     stage.focus({preventScroll:true});
   }
 
-  function tick(now) {
-    const time=(now-phaseStart)/1000;
+  function render(time, now) {
     const gentle=reduced.matches;
-    if(phase==='dissolve'){
-      const d=gentle?.32:2.04;
-      cosmos.style.opacity=smooth(gentle?0:.38,d,time);
-      flowers.style.opacity=1-smooth(0,d*.62,time);
-      if(gentle||time>.38)world?.draw(time,0,!gentle);
-      if(!gentle)particles.dissolve(time*1.57/d);
-      if(time>=d){
-        particles.clear();
-        flowers.hidden=true;
-        film.style.background='';
-        title.hidden=door.hidden=false;
-        door.focus({preventScroll:true});
-        entered=now;
-        moveTo('explore',now);
-      }
-    }else if(phase==='explore'){
-      world?.draw(gentle?2:(now-entered)/1000+1.57,0,!gentle);
-    }else if(phase==='collapse'){
-      const d=gentle?.65:3.45;
-      const collapse=smooth(0,d*.91,time);
-      world?.draw((now-entered)/1000+1.57,collapse,!gentle);
-      cosmos.style.opacity=1-smooth(d*.66,d*.97,time);
-      if(!gentle){
-        particles.clear();
-        particles.burst(time/d*1.3);
-      }
-      if(time>=d+.28){
-        cosmos.hidden=true;
-        particles.clear();
-        moveTo('reveal',now);
-      }
-    }else if(phase==='reveal'){
-      const firstEnd=2.85, secondEnd=6.90;
-      if(time<firstEnd) {
-        putMessage(0);
-        reveal.style.opacity=smooth(0,.62,time)*(1-smooth(2.16,firstEnd,time));
-      } else if(time<secondEnd) {
-        putMessage(1);
-        reveal.style.opacity=smooth(firstEnd,firstEnd+.61,time)*(1-smooth(6.17,secondEnd,time));
-      } else {
-        const final=time-secondEnd;
-        putMessage(2);
-        reveal.style.opacity=smooth(gentle?0:.67,gentle?.68:1.92,final);
-        if(!gentle)particles.greeting(final,true);
-        if(final>= (gentle?1.2:3.4)){
-          particles.clear();
-          again.hidden=false;
-          again.focus({preventScroll:true});
-          moveTo('done',now);
-          return;
+    if(time<timeline.takeoff){
+      flowers.style.setProperty('--chapter',smooth(.04,1.00,time));
+      if(!gentle)stage.dispatchEvent(new CustomEvent('transform-bouquet',{detail:time}));
+      cosmos.style.opacity=gentle?0:smooth(3.7,timeline.takeoff,time);
+      if(!gentle && time>3.66)world?.draw(time);
+      return;
+    }
+    if(!flowers.hidden){
+      film.classList.remove('is-transforming');
+      flowers.hidden=true;
+      cosmos.style.opacity=1;
+    }
+    if(time<timeline.dark){
+      if(world){
+        let shot=time;
+        if(gentle){
+          for(const [stamp,pose] of lowMotionShots){
+            if(time<stamp)break;
+            shot=pose;
+          }
+        }
+        cosmos.style.opacity=gentle ? 1-ease(32.6,34,time) : 1;
+        world.draw(shot,!gentle);
+        if(compact && time>9 && time<32 && !gentle){
+          slow=now-lastFrame>36 ? slow+1 : Math.max(0,slow-1);
+          if(slow>=18){world.lowerQuality();slow=0;}
         }
       }
+      return;
     }
+    status.hidden=true;
+    world?.draw(time,!gentle);
+    if(time<timeline.realities)return;
+    if(time<timeline.promise){
+      putMessage(0);
+      reveal.style.opacity=smooth(timeline.realities,timeline.realities+.40,time)*(1-smooth(timeline.promise-.42,timeline.promise,time));
+    }else if(time<timeline.greeting){
+      putMessage(1);
+      reveal.style.opacity=smooth(timeline.promise,timeline.promise+.45,time)*(1-smooth(timeline.greeting-.38,timeline.greeting,time));
+    }else{
+      const final=time-timeline.greeting;
+      putMessage(2);
+      reveal.style.opacity=smooth(gentle||!world?0:1.27,gentle?.65:2.35,final)*.86;
+      if(!gentle)particles.greeting(final,true);
+    }
+  }
+
+  function tick(now) {
+    const time=Math.max(0,(now-origin)/1000);
+    render(time,now);
+    lastFrame=now;
+    if(time>=timeline.finish&&again.hidden){
+      again.hidden=false;again.focus({preventScroll:true});
+    }
+    if(reduced.matches&&time>=timeline.finish){frame=0;return;}
     frame=requestAnimationFrame(tick);
   }
 
   next.addEventListener('click',start);
-  door.addEventListener('click',activate);
   again.addEventListener('click',replay);
   addEventListener('resize',resize);
-  cosmos.addEventListener('pointerdown',e=>{pointer={id:e.pointerId,x:e.clientX,y:e.clientY};});
-  cosmos.addEventListener('pointerup',e=>{
-    if(pointer?.id!==e.pointerId)return;
-    const distance=Math.hypot(e.clientX-pointer.x,e.clientY-pointer.y);
-    const center=Math.hypot((e.clientX/innerWidth-.5)*1.7,e.clientY/innerHeight-.5);
-    pointer=null;
-    if(distance<8&&center<.22)activate();
+  document.addEventListener('visibilitychange',()=>{
+    if(!active||!again.hidden)return;
+    if(document.hidden){
+      pauseAt=performance.now();cancelAnimationFrame(frame);
+    }else if(pauseAt){
+      const now=performance.now();
+      origin+=now-pauseAt;lastFrame=now;pauseAt=0;
+      frame=requestAnimationFrame(tick);
+    }
   });
-  cosmos.addEventListener('pointercancel',()=>{pointer=null;});
 }

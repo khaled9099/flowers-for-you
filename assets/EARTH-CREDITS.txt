@@ -1,0 +1,4 @@
+Earth day, night and cloud maps by Solar System Scope, based on NASA data.
+Source: https://www.solarsystemscope.com/textures/
+License: Creative Commons Attribution 4.0 International, https://creativecommons.org/licenses/by/4.0/
+Changes: resized, transcoded to WebP, and shaded in real time for the two alternate Earths.

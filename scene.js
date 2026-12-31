@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.min.js';
 import { foliageGeometry, loosePetal, paperWrap, randomGenerator, roseGeometry, silverBow, whiteSprays } from './botany.js?v=7';
-import { glyphSurface, makeAtlas } from './letters.js';
+import { glyphSurface, makeAtlas } from './letters.js?v=film';
 
 const turn = Math.PI * 2;
 const flowers = [];
@@ -119,6 +119,8 @@ export function start() {
   let distance = 12, frame = 0, started = performance.now(), elapsed = 0;
   let previous = 0, pitch = 0, yaw = 0, targetPitch = 0, targetYaw = 0;
   let finger = null, lastX = 0, lastY = 0, contextLost = false, dragScale = .01;
+  const originalMaterials = new Map();
+  const departureMaterials = new Map();
 
   function showEnding(opacity) {
     dedication.hidden = opacity <= .02;
@@ -166,7 +168,7 @@ export function start() {
 
   function tick(now) {
     frame = 0;
-    if (document.hidden || experience.hidden || contextLost || motion.matches) return;
+    if (document.hidden || experience.hidden || experience.inert || contextLost || motion.matches) return;
     elapsed = (now - started) / 1000;
     if (!lowPower || now - previous >= 29) {
       draw(elapsed, clamp((now - previous) / 1000, 0, .06));
@@ -186,13 +188,19 @@ export function start() {
     camera.updateProjectionMatrix();
     distance = Math.max(3.40, 2.65 / camera.aspect) / Math.tan(T.MathUtils.degToRad(camera.fov / 2)) + .28;
     dragScale = turn / clamp(width, 295, 740);
-    draw(motion.matches ? finish : elapsed, 0);
+    if (!experience.inert) draw(motion.matches ? finish : elapsed, 0);
   }
 
   function restart() {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (contextLost) return;
+    if (contextLost || experience.inert) return;
+    if (originalMaterials.size) {
+      surface.classList.remove('departure-frame');
+      fit();
+    }
+    for (const [object, material] of originalMaterials) object.material = material;
+    originalMaterials.clear();
     targetYaw = targetPitch = yaw = pitch = 0;
     elapsed = motion.matches ? finish : 0;
     started = previous = performance.now();
@@ -203,16 +211,44 @@ export function start() {
   function resume() {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (document.hidden || experience.hidden || contextLost || motion.matches) return;
+    if (document.hidden || experience.hidden || experience.inert || contextLost || motion.matches) return;
     previous = performance.now();
     started = previous - elapsed * 1000;
     frame = requestAnimationFrame(tick);
   }
 
-  stage.addEventListener('capture-bouquet', event => {
+  stage.addEventListener('transform-bouquet', event => {
     if (contextLost) return;
+    const time = event.detail;
+    if (!originalMaterials.size) {
+      const box = stage.getBoundingClientRect();
+      const sx = box.width / innerWidth, sy = box.height / innerHeight;
+      const ox = (2 * box.x + box.width) / innerWidth - 1;
+      const oy = 1 - (2 * box.y + box.height) / innerHeight;
+      camera.projectionMatrix.premultiply(new T.Matrix4().set(
+        sx, 0, 0, ox, 0, sy, 0, oy, 0, 0, 1, 0, 0, 0, 0, 1,
+      ));
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+      renderer.setSize(innerWidth, innerHeight, false);
+      surface.classList.add('departure-frame');
+      scene.traverse(object => {
+        const original = object.material;
+        if (!original?.uniforms?.atlas) return;
+        originalMaterials.set(object, original);
+        if (!departureMaterials.has(original)) {
+          const material = original.clone();
+          material.defines.BOUQUET_DEPARTURE = 1;
+          material.uniforms = { ...original.uniforms, departure: { value: 0 } };
+          departureMaterials.set(original, material);
+        }
+        object.material = departureMaterials.get(original);
+      });
+    }
+    for (const material of departureMaterials.values()) material.uniforms.departure.value = time;
+    scene.traverse(object => {
+      if (object.material?.colorWrite === false && time > .42) object.visible = false;
+    });
     renderer.render(scene, camera);
-    event.detail(surface);
   });
   stage.addEventListener('pause-bouquet', () => cancelAnimationFrame(frame));
   stage.addEventListener('replay-bouquet', restart);
