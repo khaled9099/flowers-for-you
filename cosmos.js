@@ -1,5 +1,5 @@
 import * as T from './vendor/three.module.min.js';
-import { deepSpace, noise, panel, planet, rings } from './film-materials.js';
+import { noise, panel } from './film-materials.js';
 import { earth, loadEarthMaps } from './earth.js';
 import { timeline } from './film-timeline.js';
 
@@ -80,80 +80,32 @@ function makeGate() {
   }};
 }
 
-function galaxyField(rand,compact) {
-  const points=[],inks=[],seeds=[];
-  const centers=[
-    [-10.9,5.9,-22.5,8.1,.33,.27,0x698dba,0xf3ddc5],
-    [10.6,6.7,-27.4,8.3,.55,-.35,0x8195f7,0xffc7a6],
-    [-7.6,-8.6,-24.0,7.9,.43,.52,0xbc74df,0xf5d4f3],
-    [2.9,6.9,-34.9,5.3,.33,-.22,0x7284aa,0xe4e6ff],
-    [10.5,-7.1,-34.4,5.5,.87,.18,0x778aaa,0xe7d8bd],
-  ];
-  const position=new T.Vector3(),orientation=new T.Euler(),ink=new T.Color(),rim=new T.Color(),coreColor=new T.Color();
-  const write=(x,y,z,brightness,s,haze=0)=>{points.push(x,y,z);inks.push(ink.r*brightness,ink.g*brightness,ink.b*brightness);seeds.push(rand(),s,rand(),haze);};
-  centers.forEach(([x,y,z,extent,tilt,azimuth,c1,c2],g)=>{
-    orientation.set(tilt,.10+g*.17,azimuth);
-    rim.set(c1);coreColor.set(c2);
-    const arms=g%2?2:3;
-    for(let i=0;i<(compact?4400:8600);i++){
-      const r=Math.pow(rand(),1.09)*extent;
-      const heart=Math.exp(-r*1.32);
-      const cloud=rand()<.082;
-      const swirl=.61*r+(i%arms)*tau/arms+(rand()+rand()-1)*(.29+.87*heart+r*.095);
-      const dust=rand()<.12?1.9:1;
-      position.set(Math.cos(swirl)*r,Math.sin(swirl)*r,(rand()-.5)*(.12+heart*.63)*dust).applyEuler(orientation);
-      ink.copy(rim).lerp(coreColor,.13+heart*.83);
-      const fall=1.-ease(extent*.63,extent,r)*.61;
-      write(x*(compact?.74:1)+position.x,y+position.y,z+position.z,
-        (.39+rand()*.45+heart*.86)*fall,cloud?3.9+rand()*4.:.35+rand()*.72+heart*.48,cloud?1:0);
-    }
-  });
-  ink.set('#ced7eb');
-  for(let i=0;i<(compact?950:1820);i++){
-    write((rand()-.5)*96,(rand()-.5)*73,-rand()*92+4,.13+rand()*.71,rand()>.996?1.4:.28+rand()*.64,2);
+function distantStars(rand,compact) {
+  const count=compact?760:1540;
+  const points=[],intensity=[];
+  for(let i=0;i<count;i++){
+    points.push((rand()-.5)*103,(rand()-.5)*77,-9-rand()*114);
+    intensity.push(.29+rand()*.68);
   }
   const geometry=new T.BufferGeometry();
   geometry.setAttribute('position',new T.Float32BufferAttribute(points,3));
-  geometry.setAttribute('ink',new T.Float32BufferAttribute(inks,3));
-  geometry.setAttribute('seed',new T.Float32BufferAttribute(seeds,4));
-  const u={time:{value:0},pull:{value:0},focus:{value:v(0,0,-15)},density:{value:1},quiet:{value:0}};
-  const m=new T.ShaderMaterial({
-    uniforms:u,transparent:true,blending:T.AdditiveBlending,depthWrite:false,
+  geometry.setAttribute('intensity',new T.Float32BufferAttribute(intensity,1));
+  return new T.Points(geometry,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
     vertexShader:`
-      attribute vec3 ink;attribute vec4 seed;uniform float time,pull,density,quiet;uniform vec3 focus;
-      varying vec3 color;varying float alpha,spike,haze;
+      attribute float intensity;varying float brightness;
       void main(){
-        float distant=step(1.5,seed.w);
-        vec3 rel=position-focus;
-        float stagger=seed.z*.19;
-        float draw=smoothstep(stagger,.995,pull)*(1.-distant);
-        float a=draw*draw*(2.3+seed.x*1.5);
-        float c=cos(a),s=sin(a);
-        rel.xy=mat2(c,-s,s,c)*rel.xy;
-        rel.xz*=1.-draw*.997;
-        rel.y*=1.-pow(draw,.76)*.997;
-        vec4 view=modelViewMatrix*vec4(rel+focus,1.);
-        gl_Position=projectionMatrix*view;
-        haze=seed.w*(1.-distant);
-        gl_PointSize=clamp(density*39.*seed.y/max(.05,-view.z),.90,mix(8.,26.,haze));
-        color=ink;
-        alpha=mix((1.-quiet*.98)*(1.-smoothstep(.57,.90,pull)),.82,distant);
-        spike=0.;
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        gl_Position=projectionMatrix*eye;
+        gl_PointSize=.85+intensity*.69;
+        brightness=intensity;
       }`,
     fragmentShader:`
-      varying vec3 color;varying float alpha,spike,haze;
-      void main(){
-        vec2 p=gl_PointCoord-.5;float r=dot(p,p);
-        float bloom=exp(-r*23.)*.59+exp(-r*63.)*.51;
-        float star=exp(-abs(p.x)*56.-abs(p.y)*5.)+exp(-abs(p.y)*56.-abs(p.x)*5.);
-        if(r>.25)discard;
-        gl_FragColor=vec4(color,mix(bloom+star*spike*.55,exp(-r*17.)*.068,haze)*alpha);
-        #include <colorspace_fragment>
-      }`,
-  });
-  const cloud=new T.Points(geometry,m);
-  cloud.frustumCulled=false;
-  return {cloud,u};
+      varying float brightness;
+      void main(){vec2 p=gl_PointCoord-.5;
+        gl_FragColor=vec4(.71,.76,.87,brightness*.65*exp(-dot(p,p)*15.));}
+    `,
+  }));
 }
 
 function impactField(rand,compact) {
@@ -351,9 +303,10 @@ export async function createFilm(host,compact) {
   host.replaceChildren(surface);
   const rand=random(392216);
   const gate=makeGate(), entrance=new T.Scene(); entrance.add(gate.root);
-  const sky=deepSpace();
-  const stars=galaxyField(rand,compact);
-  const scene=new T.Scene();scene.add(stars.cloud);
+  const sky=new T.Scene();
+  sky.background=new T.Color('#030407');
+  const stars=distantStars(rand,compact);
+  const scene=new T.Scene();scene.add(stars);
   const camera=new T.PerspectiveCamera(49,1,.055,170);
   const compositor=postProcess(renderer);
   const maps=await loadEarthMaps(renderer,compact);
@@ -361,15 +314,10 @@ export async function createFilm(host,compact) {
   const worlds=[
     earth(3.65,false,maps,compact),
     earth(3.78,true,maps,compact),
-    planet(3.16,1,['#412840','#98607d','#ebbc90','#dcb789'],compact),
-    planet(2.20,1,['#18262d','#4f739e','#c3aec9','#86bec8'],compact),
-    planet(1.19,2,['#181a2d','#777383','#b1a4af','#a7a6d3'],compact),
   ];
-  const [blue,emerald,saturn,violet,moon]=worlds;
-  saturn.root.add(rings(saturn.radius));
+  const [blue,emerald]=worlds;
   scene.add(...worlds.map(w=>w.root));
 
-  const center=v(0,.08,-15.0);
 
   const impact=impactField(rand,compact);
   const collisionPoint=v(.05,-.04,-12);
@@ -390,13 +338,12 @@ export async function createFilm(host,compact) {
   seam.position.copy(collisionPoint).add(v(0,0,1.05));seam.renderOrder=3;scene.add(seam);
 
   const look=new T.Vector3(),pan=new T.Vector2(),aim=new T.Vector2();
-  const zAxis=v(0,0,1);
   let w=1,h=1,frameDpr=1,quality=1,mobileAspect=false,pointer=null,lastX=0,lastY=0;
   const keyframes=[
-    [5.8,-6,1.0,17.4,-1,.0,-9,49],
-    [11,-5.5,2.35,13.3,-1,.0,-9,48],
-    [14,-1.65,1.65,9.3,2.1,-.31,-14,49],
-    [17,3.7,2.8,12.6,2.7,1.05,-13,47],
+    [5.8,-1.75,1.0,16.4,0,.0,-12.3,47],
+    [11,-3.15,2.1,13.7,-.3,.16,-12.3,48],
+    [14,-.8,1.85,11.9,.6,.08,-13.2,47],
+    [17,2.4,2.45,12.1,.65,.42,-13,47],
     [timeline.approach,.9,2.18,10.9,0,.10,-12,48],
     [timeline.contact,.28,1.49,2.67,0,.0,-12,44],
     [25,-1.15,1.68,3.6,0,.0,-12,46],
@@ -413,8 +360,7 @@ export async function createFilm(host,compact) {
     renderer.setPixelRatio(frameDpr);
     renderer.setSize(w,h,false);
     compositor.resize(renderer.domElement.width,renderer.domElement.height,compact);
-    stars.u.density.value=frameDpr;
-    sky.u.aspect.value=camera.aspect=gateCamera.aspect=w/h; gateCamera.updateProjectionMatrix();
+    camera.aspect=gateCamera.aspect=w/h; gateCamera.updateProjectionMatrix();
     camera.updateProjectionMatrix();
   }
 
@@ -456,25 +402,15 @@ export async function createFilm(host,compact) {
     const approach=ease(timeline.approach,timeline.contact,t);
     const destruction=ease(timeline.contact+.19,26.9,t);
     cameraFor(t,motion);
-    const reach=mobileAspect?.74:1;
+    const reach=mobileAspect?.55:1;
     if(mobileAspect)axis.set(.65,-.72,.26).normalize();
     else axis.set(.87,-.47,.20).normalize();
     const recoil=ease(timeline.contact,25.3,t)*.3;
     blue.root.position.set(-6.7*reach,2.5,-10.4).lerp(other.copy(collisionPoint).addScaledVector(axis,-blue.radius-recoil+.055),approach);
     emerald.root.position.set(7.9*reach,-2.1,-17.2).lerp(other.copy(collisionPoint).addScaledVector(axis,emerald.radius+recoil-.055),approach);
-    const recede=ease(17.45,21.3,t);
-    saturn.root.position.set(lerp(5.2*reach,29.0,recede),lerp(.10,7.4,recede),lerp(-20.3,-32,recede));
-    violet.root.position.set(lerp(8.8*reach,25.4,recede),lerp(4.1,7.2,recede),-23.2);
-    moon.root.position.set(lerp(-4.8*reach,-19.3,recede),lerp(-3.8,-6.3,recede),-17.4);
-    saturn.root.visible=violet.root.visible=moon.root.visible=t<23;
     for(const [i,w] of worlds.entries()){
       w.u.spin.value=t*(.06+i*.013);
       w.root.rotation.set(.15+i*.10,i<2?i*1.72+.25:0,(i-1)*.23);
-      if(collapse>0){
-        w.root.position.sub(center).applyAxisAngle(zAxis,collapse*(2.7+i*.66))
-          .multiplyScalar(1.-collapse).add(center);
-        w.root.scale.setScalar(1.-collapse*.97);
-      }else w.root.scale.setScalar(1);
     }
     blue.u.contact.value.copy(axis);emerald.u.contact.value.copy(axis).negate();
     emerald.u.spin.value+=.235;
@@ -486,12 +422,7 @@ export async function createFilm(host,compact) {
     seam.quaternion.copy(camera.quaternion);
     flarePower.value=ease(21.75,23.06,t)*(1-ease(23.14,25.38,t))*.80;
     seam.visible=flarePower.value>.002;
-    stars.u.time.value=t;stars.u.pull.value=collapse;
-    stars.u.quiet.value=ease(16.8,21.45,t);
-    stars.cloud.rotation.z=0;
-    sky.u.quiet.value=stars.u.quiet.value;
-    sky.u.view.value.set(camera.position.x*.16,camera.position.y*.13);
-    compositor.draw(scene,camera,sky.scene,ease(27.85,34,t),0,gateBlend);
+    compositor.draw(scene,camera,sky,ease(27.85,34,t),0,gateBlend);
   }
 
   surface.addEventListener('pointerdown',event=>{
