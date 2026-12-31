@@ -50,10 +50,10 @@ function filmParticles(canvas, compact) {
     ctx.clearRect(0,0,width,height);
     ctx.globalCompositeOperation='lighter';
     for(const p of pieces){
-      const flight=smooth(p.fly*.37,1.8+p.fly*.31,t);
-      const distance=Math.sin(flight*Math.PI)*p.fly*Math.min(width,height)*.63;
+      const flight=smooth(p.fly*.35,1.82+p.fly*.27,t);
+      const distance=Math.sin(flight*Math.PI)*p.fly*Math.min(width,height)*.51;
       const shimmer=ambient ? .60+.40*Math.sin(p.a*7+t*2.7) : .77;
-      const a=smooth(0,.39,t)*shimmer*(1-.34*smooth(1.85,3.6,t));
+      const a=smooth(0,.43,t)*shimmer*(1-.73*smooth(1.61,3.6,t));
       const x=width*.5+(p.x-width*.5)*flight+Math.cos(p.a+flight*6.7)*distance;
       const y=height*.51+(p.y-height*.51)*flight+Math.sin(p.a+flight*6.7)*distance*.69;
       ctx.fillStyle=p.color;ctx.globalAlpha=a;
@@ -110,6 +110,16 @@ export function connect() {
     if(message===2)putMessage(2,true);
   }
 
+  function setCaption(index, time, start, end) {
+    putMessage(index);
+    const narrow=reduced.matches;
+    const enter=smooth(start,start+.58,time);
+    const leave=smooth(end-.56,end,time);
+    reveal.style.opacity=enter*(1-leave);
+    reveal.style.setProperty('--caption-shift',narrow?'0px':`${(1-enter)*10-leave*7}px`);
+    reveal.style.setProperty('--caption-blur',narrow?'0px':`${(1-enter)*4.6+leave*3.5}px`);
+  }
+
   async function start() {
     if(active)return;
     active=true;chapterButton();
@@ -161,8 +171,8 @@ export function connect() {
     if(time<timeline.takeoff){
       flowers.style.setProperty('--chapter',smooth(.04,1.00,time));
       if(!gentle)stage.dispatchEvent(new CustomEvent('transform-bouquet',{detail:time}));
-      cosmos.style.opacity=gentle?0:smooth(3.7,timeline.takeoff,time);
-      if(!gentle && time>3.66)world?.draw(time);
+      cosmos.style.opacity=gentle?smooth(3.42,4.27,time):smooth(2.91,4.35,time);
+      if(time>(gentle?3.40:2.87))world?.draw(gentle?3.76:time,!gentle);
       return;
     }
     if(!flowers.hidden){
@@ -192,15 +202,17 @@ export function connect() {
     world?.draw(time,!gentle);
     if(time<timeline.realities)return;
     if(time<timeline.promise){
-      putMessage(0);
-      reveal.style.opacity=smooth(timeline.realities,timeline.realities+.40,time)*(1-smooth(timeline.promise-.42,timeline.promise,time));
+      setCaption(0,time,timeline.realities,timeline.promise);
     }else if(time<timeline.greeting){
-      putMessage(1);
-      reveal.style.opacity=smooth(timeline.promise,timeline.promise+.45,time)*(1-smooth(timeline.greeting-.38,timeline.greeting,time));
+      setCaption(1,time,timeline.promise,timeline.greeting);
     }else{
       const final=time-timeline.greeting;
+      reveal.style.setProperty('--caption-shift','0px');
+      reveal.style.setProperty('--caption-blur','0px');
       putMessage(2);
-      reveal.style.opacity=smooth(gentle||!world?0:1.27,gentle?.65:2.35,final)*.86;
+      const settle=smooth(gentle||!world?0:.72,gentle?.72:2.30,final);
+      reveal.style.opacity=settle*.94;
+      reveal.style.setProperty('--caption-blur',gentle?'0px':`${(1-settle)*3}px`);
       if(!gentle)particles.greeting(final,true);
     }
   }

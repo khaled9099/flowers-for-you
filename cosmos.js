@@ -13,6 +13,74 @@ function random(seed) {
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
 }
 
+function makeGate() {
+  const root=new T.Group();
+  root.position.z=1.6;
+  const outline=[[-3.42,-4.30],[-3.42,2.97],[-2.04,4.38],[2.04,4.38],[3.42,2.97],[3.42,-4.30],[-3.42,-4.30]];
+  const steel=new T.MeshStandardMaterial({color:'#263d3b',metalness:.67,roughness:.31});
+  const trim=new T.MeshStandardMaterial({color:'#7aaa9b',metalness:.55,roughness:.29});
+  const enamel=new T.MeshStandardMaterial({color:'#0a201d',metalness:.45,roughness:.39});
+  const strip=new T.MeshBasicMaterial({color:'#7be7b4'});
+  const wall=new T.Shape([[-14,-11],[14,-11],[14,12],[-14,12]].map(([x,y])=>new T.Vector2(x,y)));
+  wall.holes.push(new T.Path(outline.slice(0,-1).map(([x,y])=>new T.Vector2(x*.95,y*.95))));
+  const surround=new T.Mesh(new T.ShapeGeometry(wall),new T.ShaderMaterial({
+    vertexShader:`varying vec2 at;void main(){at=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
+    fragmentShader:`
+      varying vec2 at;
+      ${noise}
+      void main(){
+        float fog=fbm(vec3(at*.35,4.));
+        float near=exp(-max(0.,abs(at.x)-3.)*.39)*exp(-max(0.,abs(at.y)-4.)*.65);
+        float beam=exp(-abs(abs(at.x)-4.6)*6.)*.05+exp(-abs(abs(at.x)-5.31)*11.)*.027;
+        vec3 ink=vec3(.003,.013,.018)+vec3(.018,.12,.100)*near*(.38+.67*fog)+vec3(.24,.58,.47)*beam;
+        gl_FragColor=vec4(ink,1.);
+        #include <colorspace_fragment>
+      }`,
+  }));
+  surround.position.z=-.16;root.add(surround);
+  function rail(x1,y1,x2,y2,width,depth,z,material,parent=root) {
+    const mesh=new T.Mesh(new T.BoxGeometry(Math.hypot(x2-x1,y2-y1),width,depth),material);
+    mesh.position.set((x1+x2)/2,(y1+y2)/2,z);
+    mesh.rotation.z=Math.atan2(y2-y1,x2-x1);
+    parent.add(mesh);
+  }
+  outline.slice(1).forEach(([x,y],i)=>{
+    const [a,b]=outline[i];
+    rail(a,b,x,y,.64,.45,0,steel);
+    rail(a*.965,b*.965,x*.965,y*.965,.11,.13,.27,trim);
+    rail(a*.955,b*.955,x*.955,y*.955,.028,.025,.34,strip);
+    rail(a*1.075,b*1.075,x*1.075,y*1.075,.12,.07,.26,trim);
+  });
+  const doors=[-1,1].map(side=>{
+    const leaf=new T.Group();
+    const points=[[0,-4.06],[3.10,-4.06],[3.10,2.83],[1.88,4.06],[0,4.06]];
+    const shape=new T.Shape(points.map(([x,y])=>new T.Vector2(x,y)));
+    leaf.add(new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.19,bevelEnabled:true,bevelSize:.035,bevelThickness:.023,bevelSegments:1}),enamel));
+    rail(.10,-4.02,.10,4.02,.04,.022,.24,strip,leaf);
+    for(let i=0;i<3;i++){
+      const x=.33+i*.32;
+      rail(x,-3.38,x,1.68,.112,.12,.25,steel,leaf);
+      rail(x,1.68,x+.65,2.33,.112,.12,.25,steel,leaf);
+      rail(x+.65,2.33,x+.65,3.37,.112,.12,.25,steel,leaf);
+    }
+    rail(.27,-.05,2.72,-.05,.43,.18,.27,trim,leaf);
+    rail(.29,-.07,2.72,-.07,.043,.032,.37,strip,leaf);
+    leaf.scale.x=side;root.add(leaf);
+    return {leaf,side};
+  });
+  const lamp=new T.DirectionalLight('#a3f9d6',3.1);
+  lamp.position.set(-4,7,7);
+  root.add(lamp,new T.AmbientLight('#90aeba',1.17));
+  return {root,open(time){
+    const progress=ease(3.10,5.22,time);
+    doors.forEach(({leaf,side})=>{
+      leaf.position.x=side*(.028+progress*3.68);
+      leaf.position.z=-progress*.12;
+    });
+    root.visible=time<5.61;
+  }};
+}
+
 function makeTunnel(rand,compact) {
   class Passage extends T.Curve {
     getPoint(t,target=new T.Vector3()){
@@ -21,7 +89,9 @@ function makeTunnel(rand,compact) {
   }
   const path=new Passage();
   const scene=new T.Scene();
-  scene.background=new T.Color('#01050b');
+  scene.background=new T.Color('#051313');
+  const gate=makeGate();
+  scene.add(gate.root);
   const uniforms={time:{value:0},travel:{value:0}};
   const mat=new T.ShaderMaterial({
     uniforms,side:T.BackSide,
@@ -78,7 +148,7 @@ function makeTunnel(rand,compact) {
   }));
   particles.frustumCulled=false;
   scene.add(particles);
-  return {scene,path,uniforms};
+  return {scene,path,uniforms,gate};
 }
 
 function galaxyField(rand,compact) {
@@ -448,14 +518,19 @@ export async function createFilm(host,compact) {
       const travel=Math.pow(traversal,1.18)*.965;
       passage.uniforms.time.value=t;
       passage.uniforms.travel.value=travel;
+      passage.gate.open(t);
       if(t<5){
-        camera.position.set(0,.12,lerp(10.5,2.7,ease(3.2,5,t)));
+        camera.position.set(lerp(mobileAspect?-.51:-.93,0,ease(3.45,5,t)),.12,
+          lerp(mobileAspect?19:13.6,2.7,ease(3.68,5,t)));
         look.set(0,0,-16);
         camera.up.set(0,1,0);
         camera.lookAt(look);
       }else{
         passage.path.getPoint(travel,camera.position);
         passage.path.getPoint(Math.min(1,travel+.083),nextTube);
+        const entry=1-ease(0,.24,traversal);
+        camera.position.z+=2.7*entry;
+        camera.position.y+=.12*entry;
         camera.position.x+=pan.x*.32;
         camera.position.y+=pan.y*.24;
         camera.up.set(0,1,0);

@@ -121,7 +121,11 @@
   color: #beb9d1;
   font: 400 1.1rem/1.45 Georgia, serif;
 }
-.reveal > span { text-shadow: 0 2px 26px #130718, 0 2px 15px #140616; }
+.reveal > span {
+  text-shadow: 0 2px 26px #130718, 0 2px 15px #140616;
+  transform: translateY(var(--caption-shift, 0px));
+  filter: blur(var(--caption-blur, 0px));
+}
 .reveal.is-final { font-size: clamp(2.05rem, min(5.5vw, 8vh), 5.4rem); }
 .reveal .greeting-line { display: block; }
 .reveal .greeting-name {
