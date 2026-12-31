@@ -452,7 +452,10 @@ export async function createFilm(host,compact) {
   }));
   seam.position.copy(collisionPoint).add(v(0,0,1.05));seam.renderOrder=3;scene.add(seam);
 
-  const look=new T.Vector3(),pan=new T.Vector2(),aim=new T.Vector2();
+  const look=new T.Vector3();
+  const offset=new T.Vector3(), orbit=new T.Spherical();
+  const angle=new T.Vector2(),aim=new T.Vector2();
+  let orbitEnabled=false, lastDraw=null;
   let w=1,h=1,frameDpr=1,quality=1,mobileAspect=false,pointer=null,lastX=0,lastY=0;
   const keyframes=[
     [5.8,-1.75,1.0,16.4,0,.0,-12.3,47],
@@ -491,9 +494,16 @@ export async function createFilm(host,compact) {
     const at=i=>lerp(a[i],b[i],f);
     const reach=mobileAspect?.64:1;
     const shake=motion&&t>=timeline.impact?Math.exp(-(t-timeline.impact)*2.9)*.20:0;
-    camera.position.set(at(1)*reach+pan.x*.77+shake*Math.sin(t*44.),
-      at(2)+pan.y*.58+shake*Math.cos(t*57.),at(3)+(mobileAspect?8.4:0));
-    look.set(at(4)*reach+pan.x*.72,at(5)+pan.y*.44,at(6));
+    camera.position.set(at(1)*reach,at(2),at(3)+(mobileAspect?8.4:0));
+    look.set(at(4)*reach,at(5),at(6));
+    if (angle.x || angle.y) {
+      orbit.setFromVector3(offset.subVectors(camera.position,look));
+      orbit.theta+=angle.x;
+      orbit.phi=clamp(orbit.phi+angle.y,.38,Math.PI-.38);
+      camera.position.copy(look).add(offset.setFromSpherical(orbit));
+    }
+    camera.position.x+=shake*Math.sin(t*44.);
+    camera.position.y+=shake*Math.cos(t*57.);
     camera.fov=at(7)+(mobileAspect?9:0);
     camera.up.set(0,1,0);
     camera.lookAt(look);
@@ -502,7 +512,16 @@ export async function createFilm(host,compact) {
   }
 
   function draw(t,motion=true,energy=0){
-    pan.lerp(aim,motion?.075:.18);
+    orbitEnabled=t>=timeline.takeoff;
+    const now=performance.now();
+    const delta=lastDraw===null?0:Math.min(now-lastDraw,70);
+    lastDraw=now;
+    angle.lerp(aim,motion?1-Math.exp(-delta/64):1);
+    if (Math.abs(angle.x)>=tau) {
+      const turn=Math.trunc(angle.x/tau)*tau;
+      angle.x-=turn;
+      aim.x-=turn;
+    }
     let gateBlend=0;
     if(t<timeline.takeoff){
       const glide=ease(3.15,timeline.gateCross,t);
@@ -556,19 +575,28 @@ export async function createFilm(host,compact) {
   }
 
   surface.addEventListener('pointerdown',event=>{
-    if(pointer!==null||event.button!==0)return;
+    if(!orbitEnabled||pointer!==null||event.button!==0)return;
     pointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;
     surface.setPointerCapture(pointer);
   });
   surface.addEventListener('pointermove',event=>{
     if(pointer!==event.pointerId)return;
-    aim.set(clamp(aim.x+(event.clientX-lastX)*.011,-1.14,1.14),
-      clamp(aim.y-(event.clientY-lastY)*.010,-.87,.87));
+    aim.x-=(event.clientX-lastX)*tau/Math.min(w,880);
+    aim.y=clamp(aim.y-(event.clientY-lastY)*.007,-.60,.60);
     lastX=event.clientX;lastY=event.clientY;
   });
-  surface.addEventListener('lostpointercapture',()=>{pointer=null;});
+  surface.addEventListener('lostpointercapture',event=>{
+    if(pointer===event.pointerId)pointer=null;
+  });
   size();
   return {draw,size,gateway,lowerQuality(){
     if(quality>.66){quality*=.83;size();}
-  },reset(){pan.set(0,0);aim.set(0,0);}};
+  },reset(){
+    if (pointer!==null&&surface.hasPointerCapture(pointer))surface.releasePointerCapture(pointer);
+    pointer=null;
+    orbitEnabled=false;
+    lastDraw=null;
+    angle.set(0,0);
+    aim.set(0,0);
+  }};
 }
