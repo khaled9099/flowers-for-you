@@ -1,7 +1,6 @@
 import * as T from './vendor/three.module.min.js';
-import { accretion, nebula, noise, panel, planet, rings } from './film-materials.js';
+import { nebula, noise, panel, planet, rings } from './film-materials.js';
 import { earth, loadEarthMaps } from './earth.js';
-import { newUniverse } from './rebirth.js';
 import { timeline } from './film-timeline.js';
 
 const tau=Math.PI*2;
@@ -79,76 +78,6 @@ function makeGate() {
     });
     root.visible=time<5.61;
   }};
-}
-
-function makeTunnel(rand,compact) {
-  class Passage extends T.Curve {
-    getPoint(t,target=new T.Vector3()){
-      return target.set(4.5*Math.sin(t*7.4)*t,2.8*Math.sin(t*10.4)*t,-132*t);
-    }
-  }
-  const path=new Passage();
-  const scene=new T.Scene();
-  scene.background=new T.Color('#051313');
-  const gate=makeGate();
-  scene.add(gate.root);
-  const uniforms={time:{value:0},travel:{value:0}};
-  const mat=new T.ShaderMaterial({
-    uniforms,side:T.BackSide,
-    vertexShader:`varying vec2 tex;varying float depth;
-      void main(){tex=uv;vec4 view=modelViewMatrix*vec4(position,1.);depth=-view.z;gl_Position=projectionMatrix*view;}`,
-    fragmentShader:`
-      varying vec2 tex;varying float depth;uniform float time,travel;
-      ${noise}
-      void main(){
-        float angle=tex.y*6.283185;
-        float d=tex.x;
-        float bend=angle+d*14.+sin(d*23.+time*.87)*.72;
-        vec2 circle=vec2(sin(bend),cos(bend));
-        float gas=fbm(vec3(circle*5.7,d*38.-time*2.3));
-        float ribbon=pow(.5+.5*cos(bend*8.+d*13.+gas*3.7),16.);
-        float threads=pow(.5+.5*sin(bend*17.+gas*4.1),19.);
-        float ripples=pow(.5+.5*cos(d*554.-time*12.+.44*sin(angle*6.)),14.);
-        float shear=sin(bend*3.+1.8*sin(d*22.-time*1.4))*.15;
-        float detail=gas*gas*.8+ribbon*.66+threads*.24+ripples*.18+shear*gas;
-        float falloff=exp(-depth*.019);
-        vec3 color=mix(vec3(.020,.073,.325),vec3(.036,.66,.415),smoothstep(.17,.80,gas+.17*sin(angle*2.)));
-        color=mix(color,vec3(.48,.15,.62),smoothstep(.52,.87,gas+.12*cos(angle+d*13.))*.8);
-        float bright=ribbon*ripples*.43;
-        vec3 light=color*detail*(.42+.6*falloff)+bright*vec3(.49,.92,.87);
-        light+=vec3(.005,.018,.038)+vec3(.08,.18,.28)*(1.-falloff)*travel*.38;
-        light*=smoothstep(0.,.045,d);
-        gl_FragColor=vec4(light,1.);
-        #include <colorspace_fragment>
-      }`,
-  });
-  scene.add(new T.Mesh(new T.TubeGeometry(path,compact?112:178,5.15,compact?42:70,false),mat));
-  const count=compact?1900:4300, params=[];
-  for(let i=0;i<count;i++)params.push(rand(),rand()*tau,1.2+rand()*3.78);
-  const points=new T.BufferGeometry();
-  points.setAttribute('position',new T.Float32BufferAttribute(new Float32Array(count*3),3));
-  points.setAttribute('flight',new T.Float32BufferAttribute(params,3));
-  const particles=new T.Points(points,new T.ShaderMaterial({
-    uniforms,transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-    vertexShader:`
-      attribute vec3 flight;uniform float time;varying float shade;
-      void main(){
-        float t=fract(flight.x-time*(.052+.024*fract(flight.y)));
-        float a=flight.y+t*7.+time*.17;
-        vec3 p=vec3(4.5*sin(t*7.4)*t+cos(a)*flight.z,2.8*sin(t*10.4)*t+sin(a)*flight.z,-132.*t);
-        vec4 view=modelViewMatrix*vec4(p,1.);
-        gl_Position=projectionMatrix*view;
-        gl_PointSize=clamp(36./max(1.,-view.z),1.,6.);
-        shade=smoothstep(0.,.032,t)*(1.-smoothstep(.94,1.,t));
-      }`,
-    fragmentShader:`varying float shade;void main(){
-      vec2 p=gl_PointCoord-.5;float a=exp(-dot(p,p)*22.)*shade;
-      gl_FragColor=vec4(.38,1.,.84,a*.89);
-    }`,
-  }));
-  particles.frustumCulled=false;
-  scene.add(particles);
-  return {scene,path,uniforms,gate};
 }
 
 function galaxyField(rand,compact) {
@@ -368,7 +297,7 @@ function postProcess(renderer) {
       vec2 p=(tex-.5)*vec2(aspect,1.);
       vec3 scene=texture2D(image,tex).rgb;
       vec3 halo=texture2D(bloom,tex).rgb;
-      vec3 col=mix(scene+halo*.84,texture2D(prior,tex).rgb,blend);
+      vec4 gate=texture2D(prior,tex); vec3 col=(scene+halo*.84)*(1.-gate.a*blend)+gate.rgb*blend;
       col*=1.-smoothstep(.34,1.02,length(p))*.34;
       col=mix(col,vec3(.14,.37,.37),exit*.88);
       gl_FragColor=vec4(col*(1.-black),1.);
@@ -383,7 +312,7 @@ function postProcess(renderer) {
     blurA.setSize(rx,ry);blurB.setSize(rx,ry);c.aspect.value=w/h;
   }
   function capture(scene,camera){
-    renderer.setRenderTarget(previous);renderer.clear();renderer.render(scene,camera);
+    renderer.setRenderTarget(previous);renderer.setClearAlpha(0);renderer.clear();renderer.render(scene,camera);renderer.setClearAlpha(1);
   }
   function draw(scene,camera,backdrop,black,exposure,blend=0){
     renderer.setRenderTarget(full);
@@ -411,14 +340,14 @@ export async function createFilm(host,compact) {
   renderer.autoClear=false;renderer.setClearColor(0x000000);
   host.replaceChildren(surface);
   const rand=random(392216);
-  const passage=makeTunnel(rand,compact);
+  const gate=makeGate(), entrance=new T.Scene(); entrance.add(gate.root);
   const sky=nebula();
   const stars=galaxyField(rand,compact);
   const scene=new T.Scene();scene.add(stars.cloud);
   const camera=new T.PerspectiveCamera(49,1,.055,170);
   const compositor=postProcess(renderer);
   const maps=await loadEarthMaps(renderer,compact);
-  const born=newUniverse(random(87521),compact);
+  const gateCamera=new T.PerspectiveCamera(43,1,.05,95);
   const worlds=[
     earth(3.65,false,maps,compact),
     earth(3.78,true,maps,compact),
@@ -429,9 +358,9 @@ export async function createFilm(host,compact) {
   const [blue,emerald,saturn,violet,moon]=worlds;
   saturn.root.add(rings(saturn.radius));
   scene.add(...worlds.map(w=>w.root));
-  const blackHole=accretion();
+
   const center=v(0,.08,-15.0);
-  blackHole.group.position.copy(center);scene.add(blackHole.group);
+
   const impact=impactField(rand,compact);
   const collisionPoint=v(.05,-.04,-12);
   const axis=v(.87,-.47,.20).normalize(), other=v(0,0,0);
@@ -451,15 +380,15 @@ export async function createFilm(host,compact) {
   seam.position.copy(collisionPoint).add(v(0,0,1.05));seam.renderOrder=3;scene.add(seam);
 
   const screenCenter=new T.Vector3(),look=new T.Vector3(),pan=new T.Vector2(),aim=new T.Vector2();
-  const nextTube=v(0,0,0),zAxis=v(0,0,1);
+  const zAxis=v(0,0,1);
   let w=1,h=1,frameDpr=1,quality=1,mobileAspect=false,pointer=null,lastX=0,lastY=0;
   const keyframes=[
-    [9,-6,1.0,17.4,-1,.0,-9,49],
+    [5.8,-6,1.0,17.4,-1,.0,-9,49],
     [11,-5.5,2.35,13.3,-1,.0,-9,48],
     [14,-1.65,1.65,9.3,2.1,-.31,-14,49],
     [17,3.7,2.8,12.6,2.7,1.05,-13,47],
     [timeline.approach,.9,2.18,10.9,0,.10,-12,48],
-    [timeline.contact,.35,1.52,4.65,0,.0,-12,44],
+    [timeline.contact,.35,1.52,3.15,0,.0,-12,44],
     [25,-1.45,1.81,6.2,0,.0,-12,48],
     [26,-1.4,.49,15.6,0,.15,-15,48],
     [29,1.1,2.6,11.7,0,.18,-15,50],
@@ -475,7 +404,7 @@ export async function createFilm(host,compact) {
     renderer.setSize(w,h,false);
     compositor.resize(renderer.domElement.width,renderer.domElement.height,compact);
     stars.u.density.value=frameDpr;
-    sky.u.aspect.value=camera.aspect=w/h;
+    sky.u.aspect.value=camera.aspect=gateCamera.aspect=w/h; gateCamera.updateProjectionMatrix();
     camera.updateProjectionMatrix();
   }
 
@@ -502,46 +431,15 @@ export async function createFilm(host,compact) {
 
   function draw(t,motion=true){
     pan.lerp(aim,motion?.075:.18);
-    if(t>=timeline.dark){
-      const age=Math.max(0,t-timeline.rebirth);
-      camera.position.set(pan.x*.4+(motion?Math.sin(age*.12)*.64:0),motion?Math.sin(age*.17)*.38:0,mobileAspect?22:18);
-      camera.lookAt(0,0,0);
-      camera.fov=mobileAspect?56:49;
-      camera.updateProjectionMatrix();
-      born.update(age,camera.aspect,motion);
-      compositor.draw(born.scene,camera,born.background,t<timeline.rebirth?1:0,0);
-      return;
-    }
-    let tunnelBlend=0;
-    if(t<9.29){
-      const traversal=clamp((t-5)/4,0,.994);
-      const travel=Math.pow(traversal,1.18)*.965;
-      passage.uniforms.time.value=t;
-      passage.uniforms.travel.value=travel;
-      passage.gate.open(t);
-      if(t<5){
-        camera.position.set(lerp(mobileAspect?-.51:-.93,0,ease(3.45,5,t)),.12,
-          lerp(mobileAspect?19:13.6,2.7,ease(3.68,5,t)));
-        look.set(0,0,-16);
-        camera.up.set(0,1,0);
-        camera.lookAt(look);
-      }else{
-        passage.path.getPoint(travel,camera.position);
-        passage.path.getPoint(Math.min(1,travel+.083),nextTube);
-        const entry=1-ease(0,.24,traversal);
-        camera.position.z+=2.7*entry;
-        camera.position.y+=.12*entry;
-        camera.position.x+=pan.x*.32;
-        camera.position.y+=pan.y*.24;
-        camera.up.set(0,1,0);
-        camera.lookAt(nextTube);
-      }
-      camera.fov=(mobileAspect?66:57)+15*traversal;
-      if(motion)camera.rotateZ(traversal*.53);
-      camera.updateProjectionMatrix();
-      if(t<8.68){compositor.draw(passage.scene,camera,null,0,0);return;}
-      compositor.capture(passage.scene,camera);
-      tunnelBlend=1-ease(8.68,9.29,t);
+    let gateBlend=0;
+    if(t<7.65){
+      const approach=ease(3.25,7.34,t);
+      gate.open(Math.min(5.59,2.85+(t-2.85)*.76));
+      gateCamera.position.set(lerp(mobileAspect?-.52:-1.02,0,approach),.16,
+        lerp(mobileAspect?20:15.7,2.12,approach));
+      gateCamera.lookAt(0,0,-2);
+      compositor.capture(entrance,gateCamera);
+      gateBlend=1-ease(7.29,7.65,t);
     }
     const collapse=ease(timeline.collapse,timeline.dark,t);
     const approach=ease(timeline.approach,timeline.contact,t);
@@ -554,9 +452,9 @@ export async function createFilm(host,compact) {
     blue.root.position.set(-6.7*reach,2.5,-10.4).lerp(other.copy(collisionPoint).addScaledVector(axis,-blue.radius-recoil+.055),approach);
     emerald.root.position.set(7.9*reach,-2.1,-17.2).lerp(other.copy(collisionPoint).addScaledVector(axis,emerald.radius+recoil-.055),approach);
     const recede=ease(17.45,21.3,t)*(1-ease(26,28.7,t));
-    saturn.root.position.set(lerp(5.2*reach,14.0,recede),lerp(.10,7.4,recede),lerp(-20.3,-32,recede));
-    violet.root.position.set(lerp(8.8*reach,16.4,recede),lerp(4.1,7.2,recede),-23.2);
-    moon.root.position.set(lerp(-4.8*reach,-12.3,recede),lerp(-3.8,-6.3,recede),-17.4);
+    saturn.root.position.set(lerp(5.2*reach,29.0,recede),lerp(.10,7.4,recede),lerp(-20.3,-32,recede));
+    violet.root.position.set(lerp(8.8*reach,25.4,recede),lerp(4.1,7.2,recede),-23.2);
+    moon.root.position.set(lerp(-4.8*reach,-19.3,recede),lerp(-3.8,-6.3,recede),-17.4);
     for(const [i,w] of worlds.entries()){
       w.u.spin.value=t*(.06+i*.013);
       w.root.rotation.set(.15+i*.10,i<2?i*1.72+.25:0,(i-1)*.23);
@@ -576,18 +474,13 @@ export async function createFilm(host,compact) {
     seam.quaternion.copy(camera.quaternion);
     flarePower.value=ease(21.75,23.06,t)*(1-ease(23.14,25.38,t))*.80;
     seam.visible=flarePower.value>.002;
-    blackHole.group.visible=collapse>.002;
-    blackHole.group.scale.setScalar(lerp(.15,2.13,ease(26,31.2,t)));
-    blackHole.group.rotation.y=pan.x*.31+collapse*.31;
-    blackHole.u.clock.value=t;
-    blackHole.u.intensity.value=ease(26,27.2,t)*(1.-ease(32.2,34,t));
     stars.u.time.value=t;stars.u.pull.value=collapse;
     stars.cloud.rotation.z=0;
     screenCenter.copy(center).project(camera);
     sky.u.hole.value.set(screenCenter.x*.5*camera.aspect,screenCenter.y*.5);
     sky.u.gravity.value=collapse;sky.u.time.value=t;
     sky.u.view.value.set(camera.position.x*.16,camera.position.y*.13);
-    compositor.draw(scene,camera,sky.scene,ease(32.21,34,t),0,tunnelBlend);
+    compositor.draw(scene,camera,sky.scene,ease(32.21,34,t),0,gateBlend);
   }
 
   surface.addEventListener('pointerdown',event=>{

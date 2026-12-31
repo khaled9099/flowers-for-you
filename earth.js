@@ -43,8 +43,8 @@ export function earth(radius,alternate,maps,mobile){
         float lambert=max(0.,daylight);
         float dusk=smoothstep(-.35,.13,daylight);
         vec3 sunColor=vec3(1.,.91,.79);
-        vec3 landLight=albedo*(.035+lambert*1.20+max(0.,dot(N,vec3(.93,-.12,.33)))*.12)*sunColor;
-        float spec=pow(max(0.,dot(reflect(-sun,N),V)),47.)*sea;
+        vec3 landLight=albedo*(.022+lambert*mix(1.13,.77,alt)+max(0.,dot(N,vec3(.93,-.12,.33)))*.075)*sunColor;
+        float spec=pow(max(0.,dot(reflect(-sun,N),V)),36.)*sea*.31;
         vec2 cloudUV=vec2(fract(uv.x+spin*.10+alt*.014),uv.y);
         float cloud=smoothstep(.07,.84,texture2D(clouds,cloudUV).r);
         float shadow=smoothstep(.26,.85,texture2D(clouds,cloudUV+vec2(.003,-.002)).r);
@@ -59,7 +59,7 @@ export function earth(radius,alternate,maps,mobile){
         if(damage>.001&&edge>boundary)discard;
         float cuts=exp(-abs(edge-boundary)*45.)*smoothstep(.035,.23,damage);
         float rifts=pow(1.-abs(detail-.50)*2.,20.)*rim*heat*(.30+.70*terrain);
-        vec3 glow=vec3(1.,.34,.085)*(cuts*2.2+rifts+rim*heat*.47);
+        vec3 glow=vec3(1.,.41,.135)*(cuts*1.83+rifts*.70+rim*heat*.36);
         vec3 cloudColor=mix(vec3(.65,.74,.90),vec3(.64,.83,.76),alt)
           *(.025+pow(lambert,.73)*.94+rim*heat*.64);
         vec3 lit=mix(landLight*(1.-shadow*.29)+spec*.49,cloudColor,cloud*.88)+city+atmosphere+glow;
@@ -80,7 +80,7 @@ export function earth(radius,alternate,maps,mobile){
         float lit=smoothstep(-.30,.78,dot(N,normalize(vec3(-.49,.73,.48))));
         float hot=smoothstep(.55,.99,dot(N,normalize(contact)))*heat;
         gl_FragColor=vec4(air*(.35+.72*lit)+vec3(1.,.41,.16)*hot,
-          rim*(.20+.56*lit+hot*.56)*(1.-damage));
+          rim*(.12+.39*lit+hot*.43)*(1.-damage));
         #include <colorspace_fragment>
       }`,
   }));

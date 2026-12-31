@@ -41,8 +41,7 @@ export function nebula() {
       vec3 col=deep+mix(emerald,violet,smoothstep(.25,.69,hue))*wisp*(.34+.68*band);
       float fine=hash(vec3(floor(uv*535.),1.));
       col+=step(.9986,fine)*vec3(.22,.36,.47)*(.55+.45*n(vec3(uv*41.,time*.21)));
-      float junction=exp(-abs(r-.118)*139.)*gravity;
-      col+=junction*vec3(.08,.20,.26);
+      col+=exp(-r*r*640.)*vec3(.11,.35,.27)*smoothstep(.49,.90,gravity);
       float fracture=0.;
       if(gravity>.2){
         float a=atan(center.y,center.x);
@@ -52,7 +51,7 @@ export function nebula() {
         float lengthLimit=.24+.65*hash(vec3(sector,17.,3.));
         fracture=exp(-abs(edge+branch)*100.)*smoothstep(.12,.22,r)*(1.-smoothstep(lengthLimit,lengthLimit+.14,r));
       }
-      col+=fracture*vec3(.24,.64,.77)*smoothstep(.23,.66,gravity)*(1.-smoothstep(.87,1.,gravity));
+      col+=fracture*vec3(.09,.26,.27)*smoothstep(.23,.66,gravity)*(1.-smoothstep(.73,.94,gravity));
       col*=.71*(1.-.59*smoothstep(.40,1.12,length(screen)));
       col+=(hash(vec3(gl_FragCoord.xy,3.))-.5)*.004;
       gl_FragColor=vec4(col,1.);
@@ -173,36 +172,4 @@ export function rings(radius) {
   }));
   mesh.rotation.set(-.98,.30,-.27);
   return mesh;
-}
-
-export function accretion() {
-  const u={clock:{value:0},intensity:{value:0}};
-  const mat=new T.ShaderMaterial({
-    uniforms:u,depthWrite:false,transparent:true,side:T.DoubleSide,blending:T.AdditiveBlending,
-    vertexShader:`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-    fragmentShader:`
-      varying vec2 p;uniform float clock,intensity;
-      ${noise}
-      void main(){
-        float r=length(p),a=atan(p.y,p.x);
-        vec2 wave=vec2(cos(a),sin(a));
-        float inner=smoothstep(1.0,1.34,r);
-        float streak=fbm(vec3(wave*(2.1+r*.31)+clock*.13,r*8.6));
-        float twist=.52+.48*sin(r*9.5+a*4.+streak*5.7-clock*1.7);
-        float disk=inner*exp(-pow((r-1.85)*.65,2.))*(.30+.70*twist)*(.37+streak);
-        float ring=exp(-abs(r-1.29)*31.)*.93;
-        float doppler=.43+.57*pow(.5+.5*cos(a-.42),1.7);
-        vec3 color=mix(vec3(.06,.45,.65),vec3(.76,.93,.89),exp(-max(0.,r-1.25)*.86));
-        color=mix(color,vec3(.32,.095,.68),smoothstep(2.15,4.7,r)*.76);
-        float edge=1.-smoothstep(4.2,5.4,r);
-        if(r>5.4)discard;
-        gl_FragColor=vec4(color*doppler*(.75+disk+ring),clamp((disk*.82+ring)*intensity*edge,0.,1.));
-        #include <colorspace_fragment>
-      }`,
-  });
-  const mesh=new T.Mesh(new T.PlaneGeometry(11,11),mat);
-  const black=new T.Mesh(new T.SphereGeometry(1.17,40,24),new T.MeshBasicMaterial({color:0x000107}));
-  const group=new T.Group();group.add(black,mesh);
-  mesh.rotation.set(-.95,.12,-.25);
-  return {group,u};
 }

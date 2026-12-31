@@ -11,60 +11,6 @@ const messages = [
   'Happy Birthday, Ayaa.',
 ];
 
-function filmParticles(canvas, compact) {
-  const ctx=canvas.getContext('2d');
-  let width=0,height=0;
-  let pieces=[];
-  const roses=['#ed6caa','#f695c2','#ffbddc','#ffd6e6','#f6e0e9','#ffffff'];
-  function fit() {
-    const bounds=canvas.getBoundingClientRect();
-    width=bounds.width; height=bounds.height;
-    const pixelRatio=Math.min(devicePixelRatio||1,compact?1.25:1.5);
-    canvas.width=Math.round(width*pixelRatio); canvas.height=Math.round(height*pixelRatio);
-    ctx.setTransform(pixelRatio,0,0,pixelRatio,0,0);
-  }
-  function prepareGreeting(reveal) {
-    pieces=[];
-    const s=document.createElement('canvas');
-    s.width=Math.ceil(width);s.height=Math.ceil(height);
-    const b=s.getContext('2d',{willReadFrequently:true});
-    b.textBaseline='middle';b.textAlign='center';b.fillStyle='white';
-    for(const text of reveal.querySelectorAll('.greeting-line')){
-      const style=getComputedStyle(text),bounds=text.getBoundingClientRect();
-      b.font=`${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-      if('letterSpacing' in b)b.letterSpacing=style.letterSpacing;
-      b.fillText(text.textContent,bounds.left+bounds.width/2,bounds.top+bounds.height/2+parseFloat(style.fontSize)*.014);
-      const x0=Math.max(0,Math.floor(bounds.left)),y0=Math.max(0,Math.floor(bounds.top));
-      const w=Math.min(s.width-x0,Math.ceil(bounds.width)),h=Math.min(s.height-y0,Math.ceil(bounds.height));
-      if(w<=0||h<=0)continue;
-      const pix=b.getImageData(x0,y0,w,h).data;
-      const step=compact?2:3;
-      for(let y=0;y<h;y+=step)for(let x=0;x<w;x+=step){
-        if(pix[(y*w+x)*4+3]<121||Math.random()>.91)continue;
-        pieces.push({x:x+x0,y:y+y0,a:Math.random()*Math.PI*2,fly:.19+Math.random()*.81,
-          size:.82+Math.random()*1.8,color:roses[(Math.random()*roses.length)|0]});
-      }
-    }
-  }
-  function greeting(t,ambient) {
-    ctx.clearRect(0,0,width,height);
-    ctx.globalCompositeOperation='lighter';
-    for(const p of pieces){
-      const flight=smooth(p.fly*.35,1.82+p.fly*.27,t);
-      const distance=Math.sin(flight*Math.PI)*p.fly*Math.min(width,height)*.51;
-      const shimmer=ambient ? .60+.40*Math.sin(p.a*7+t*2.7) : .77;
-      const a=smooth(0,.43,t)*shimmer*(1-.73*smooth(1.61,3.6,t));
-      const x=width*.5+(p.x-width*.5)*flight+Math.cos(p.a+flight*6.7)*distance;
-      const y=height*.51+(p.y-height*.51)*flight+Math.sin(p.a+flight*6.7)*distance*.69;
-      ctx.fillStyle=p.color;ctx.globalAlpha=a;
-      ctx.fillRect(x,y,p.size,p.size);
-    }
-    ctx.globalAlpha=1;
-    ctx.globalCompositeOperation='source-over';
-  }
-  return {fit,prepareGreeting,greeting,clear(){pieces=[];ctx.clearRect(0,0,width,height);}};
-}
-
 export function connect() {
   const flowers=document.querySelector('.experience');
   const stage=flowers.querySelector('.stage');
@@ -78,7 +24,6 @@ export function connect() {
   const audio=film.querySelector('#experience-audio');
   const reduced=matchMedia('(prefers-reduced-motion: reduce)');
   const compact=matchMedia('(pointer: coarse)').matches||innerWidth<720;
-  const particles=filmParticles(film.querySelector('.film-particles'),compact);
   let world, active=false, origin=0, frame=0, message=-1, pauseAt=0, lastFrame=0, slow=0;
   const lowMotionShots=[[5,6.39],[9,11.2],[13,15.05],[17,17.8],[19,20.1],
     [21,22.72],[23,23.6],[26,26.9],[29,29.7],[31,31.25]];
@@ -100,12 +45,10 @@ export function connect() {
     reveal.replaceChildren(line);
     reveal.hidden=false;
     reveal.classList.toggle('is-final',index===2);
-    if(index===2&&!reduced.matches)particles.prepareGreeting(reveal);
   }
 
   function resize() {
     if(film.hidden)return;
-    particles.fit();
     world?.size();
     if(message===2)putMessage(2,true);
   }
@@ -116,8 +59,8 @@ export function connect() {
     const enter=smooth(start,start+.58,time);
     const leave=smooth(end-.56,end,time);
     reveal.style.opacity=enter*(1-leave);
-    reveal.style.setProperty('--caption-shift',narrow?'0px':`${(1-enter)*10-leave*7}px`);
-    reveal.style.setProperty('--caption-blur',narrow?'0px':`${(1-enter)*4.6+leave*3.5}px`);
+    reveal.style.setProperty('--caption-shift',narrow?'0px':`${(1-enter)*5-leave*3}px`);
+    reveal.style.setProperty('--caption-blur','0px');
   }
 
   async function start() {
@@ -158,7 +101,7 @@ export function connect() {
     flowers.style.removeProperty('--chapter');
     flowers.hidden=false;flowers.inert=false;
     reveal.hidden=again.hidden=status.hidden=true;
-    message=-1;slow=0;particles.clear();
+    message=-1;slow=0;
     if(audio.getAttribute('src')){audio.pause();audio.currentTime=0;}
     stage.dispatchEvent(new Event('replay-bouquet'));
     chapterButton();
@@ -199,7 +142,7 @@ export function connect() {
       return;
     }
     status.hidden=true;
-    world?.draw(time,!gentle);
+    cosmos.hidden=true;
     if(time<timeline.realities)return;
     if(time<timeline.promise){
       setCaption(0,time,timeline.realities,timeline.promise);
@@ -210,10 +153,9 @@ export function connect() {
       reveal.style.setProperty('--caption-shift','0px');
       reveal.style.setProperty('--caption-blur','0px');
       putMessage(2);
-      const settle=smooth(gentle||!world?0:.72,gentle?.72:2.30,final);
-      reveal.style.opacity=settle*.94;
-      reveal.style.setProperty('--caption-blur',gentle?'0px':`${(1-settle)*3}px`);
-      if(!gentle)particles.greeting(final,true);
+      const settle=smooth(0,gentle?.74:1.74,final);
+      reveal.style.opacity=settle;
+      reveal.style.setProperty('--caption-blur','0px');
     }
   }
 
@@ -224,7 +166,7 @@ export function connect() {
     if(time>=timeline.finish&&again.hidden){
       again.hidden=false;again.focus({preventScroll:true});
     }
-    if(reduced.matches&&time>=timeline.finish){frame=0;return;}
+    if(time>=timeline.finish){frame=0;return;}
     frame=requestAnimationFrame(tick);
   }
 
