@@ -55,7 +55,7 @@
     <audio id="experience-audio" preload="auto" hidden></audio>
   </section>
   <script type="module">
-    import('./multiverse.js?v=afterglow').then(({ connect }) => connect());
+    import('./multiverse.js?v=flyby').then(({ connect }) => connect());
     import('./scene.js?v=score').then(({ start }) => start()).catch(() => {
       document.querySelector('.stage canvas')?.remove();
       document.querySelector('.portrait').hidden = false;

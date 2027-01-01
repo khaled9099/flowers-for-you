@@ -459,8 +459,8 @@ export async function createFilm(host,compact) {
   let w=1,h=1,frameDpr=1,quality=1,mobileAspect=false,pointer=null,lastX=0,lastY=0;
   const keyframes=[
     [5.8,-1.75,1.0,16.4,0,.0,-12.3,47],
-    [11,-3.15,2.1,13.7,-.3,.16,-12.3,48],
-    [14,-.8,1.85,11.9,.6,.08,-13.2,47],
+    [10.4,-3.8,2.65,12.8,-1.9,.8,-11.9,48],
+    [13.45,-5.65,3.75,2.4,-5.9,2.35,-10.8,46],
     [17,2.4,2.45,12.1,.65,.42,-13,47],
     [timeline.approach,.9,2.18,10.9,0,.10,-12,48],
     [timeline.interaction,.45,1.67,4.85,0,.0,-12,44],
@@ -524,11 +524,13 @@ export async function createFilm(host,compact) {
     }
     let gateBlend=0;
     if(t<timeline.takeoff){
-      const glide=ease(3.15,timeline.gateCross,t);
+      const glide=ease(mobileAspect?timeline.gateOpen+1.24:3.85,timeline.gateCross,t);
       const approach=glide*(.54+.46*glide);
+      const horizontalSlope=Math.tan(T.MathUtils.degToRad(gateCamera.fov/2))*gateCamera.aspect;
+      const wideGateDistance=mobileAspect?Math.max(20,2.1+3.8/(.88*horizontalSlope)):15.7;
       gate.open(t);
-      gateCamera.position.set(lerp(mobileAspect?-.52:-1.02,0,approach),.16,
-        lerp(mobileAspect?20:15.7,2.12,approach));
+      gateCamera.position.set(lerp(mobileAspect?-.28:-1.02,0,approach),.16,
+        lerp(wideGateDistance,2.12,approach));
       gateCamera.lookAt(0,0,-2);
       gateCamera.updateMatrixWorld();
       gate.root.updateMatrixWorld();
